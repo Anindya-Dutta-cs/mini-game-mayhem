@@ -32,7 +32,7 @@ let nextLobbyNum = 1;
 export class Lobby {
   constructor({ hostSocket, playerName, lobbyName, isPublic }) {
     this.id = 'L' + nextLobbyNum++ + '-' + crypto.randomBytes(3).toString('hex');
-    this.name = lobbyName || `${playerName}的大厅`;
+    this.name = lobbyName || `${playerName}'s Lobby`;
     this.isPublic = !!isPublic;
     this.inviteCode = null;
     this.hostId = hostSocket.id;
@@ -133,8 +133,8 @@ export class LobbyManager {
     } else if (typeof lobbyId === 'string' && lobbyId) {
       lobby = this.lobbies.get(lobbyId) || null;
     }
-    if (!lobby) return { ok: false, error: '未找到该大厅，请检查邀请码。' };
-    if (lobby.players.size >= MAX_PLAYERS) return { ok: false, error: '该大厅已满（最多 8 人）。' };
+    if (!lobby) return { ok: false, error: 'Lobby not found. Please check the invite code.' };
+    if (lobby.players.size >= MAX_PLAYERS) return { ok: false, error: 'That lobby is full (max 8 players).' };
     // Joining mid-series is allowed: the player spectates until the next round.
     const player = lobby.addPlayer(socket, playerName, lobby.state !== 'lobby');
     return { ok: true, lobby, player };

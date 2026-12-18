@@ -140,10 +140,10 @@ export class RoundManager {
 
   startLottery(lobby, socket, cb) {
     const session = this.sessions.get(lobby.id);
-    if (!session) return cb && cb({ ok: false, error: '大厅不存在。' });
-    if (lobby.hostId !== socket.id) return cb && cb({ ok: false, error: '只有房主可以开始游戏。' });
-    if (session.phase !== 'hub') return cb && cb({ ok: false, error: '游戏已经在进行了。' });
-    if (lobby.players.size < 2) return cb && cb({ ok: false, error: '至少需要 2 名玩家才能开始。' });
+    if (!session) return cb && cb({ ok: false, error: 'Lobby not found.' });
+    if (lobby.hostId !== socket.id) return cb && cb({ ok: false, error: 'Only the host can start the game.' });
+    if (session.phase !== 'hub') return cb && cb({ ok: false, error: 'A game is already in progress.' });
+    if (lobby.players.size < 2) return cb && cb({ ok: false, error: 'At least 2 players are needed to start.' });
 
     for (const p of lobby.players.values()) {
       p.score = 0;
@@ -157,7 +157,7 @@ export class RoundManager {
     session.roundIndex = -1;
     session.game = null;
     this.setPhase(session, 'lottery');
-    this.sys(session, '转盘开始！抽选本轮的游戏清单。');
+    this.sys(session, 'The wheel is live! Drawing the game lineup for this session.');
     this.emitTurn(session);
     cb && cb({ ok: true });
   }
@@ -183,7 +183,7 @@ export class RoundManager {
       game,
       playlist: session.playlist,
       spinnerId,
-      spinnerName: spinner ? spinner.name : '有人',
+      spinnerName: spinner ? spinner.name : 'Someone',
     });
     session.paceTimer = this.schedule(session, LOTTERY_PACE_MS, () => this.emitTurn(session));
   }
@@ -225,7 +225,7 @@ export class RoundManager {
     const { lobby } = session;
     const participants = [...lobby.players.values()].filter((p) => !p.spec);
     if (participants.length < 2) {
-      this.sys(session, '人数不足 2 人，本局结束。');
+      this.sys(session, 'Fewer than 2 players — session over.');
       return this.toHub(session);
     }
 
@@ -248,7 +248,7 @@ export class RoundManager {
 
     this.setPhase(session, 'countdown');
     this.io.to(lobby.id).emit('game:state', payload);
-    this.sys(session, `第 ${index + 1} 场：${def.name}`);
+    this.sys(session, `Game ${index + 1}: ${def.name}`);
 
     for (let t = 3; t >= 1; t--) {
       this.schedule(session, (3 - t + 1) * COUNTDOWN_STEP_MS, () => {
@@ -318,7 +318,7 @@ export class RoundManager {
     this.setPhase(session, 'final');
     this.io.to(lobby.id).emit('game:over', { standings });
     if (standings[0]) {
-      this.sys(session, `本局结束，冠军是 ${standings[0].name}！`);
+      this.sys(session, `Session over — the champion is ${standings[0].name}!`);
     }
     this.schedule(session, FINAL_MS, () => this.toHub(session));
   }

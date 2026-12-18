@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>迷你游戏大乱斗 · Mini Game Mayhem</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>M</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "socket.io-client": "https://cdn.jsdelivr.net/npm/socket.io@4.7.5/client-dist/socket.io.esm.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+
+    <!-- ============ 主菜单 ============ -->
+    <section id="screen-menu" class="screen active">
+      <div class="menu-card">
+        <h1 class="logo">迷你游戏<span>大乱斗</span></h1>
+        <p class="tagline">转盘选游戏，8 人同乐，一场定胜负</p>
+        <label class="field">
+          <span>你的昵称</span>
+          <input id="input-name" maxlength="16" placeholder="例如：像素海盗" autocomplete="off">
+        </label>
+        <button id="btn-browse" class="btn primary big" disabled>浏览大厅</button>
+        <div class="divider"><span>或使用邀请码加入</span></div>
+        <form id="form-join" class="join-row">
+          <input id="input-code" maxlength="6" placeholder="ABC123" autocomplete="off">
+          <button class="btn" type="submit" disabled>加入</button>
+        </form>
+      </div>
+      <p class="menu-foot">Three.js + Node.js + Socket.IO —— 支持 Chrome、Firefox 等现代浏览器</p>
+    </section>
+
+    <!-- ============ 大厅浏览器 ============ -->
+    <section id="screen-browser" class="screen">
+      <div class="browser-panel">
+        <div class="panel-head">
+          <button id="btn-back-menu" class="btn ghost">返回</button>
+          <h2>公开大厅</h2>
+          <button id="btn-refresh" class="btn ghost">刷新</button>
+        </div>
+        <div id="lobby-list" class="lobby-list"></div>
+        <div class="create-panel">
+          <h3>创建你自己的大厅</h3>
+          <div class="create-row">
+            <input id="input-lobby-name" maxlength="24" placeholder="大厅名称（可选）">
+            <label class="toggle"><input type="checkbox" id="input-public" checked><span>公开</span></label>
+            <button id="btn-create" class="btn primary">创建</button>
+          </div>
+          <p class="hint">私有大厅不会出现在列表中 —— 把邀请码分享给朋友即可。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 游戏画面（3D 大厅 + 对局） ============ -->
+    <section id="screen-game" class="screen">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- 大厅悬浮面板 -->
+      <div id="room-overlay" class="hidden">
+        <div class="room-main glass">
+          <div class="room-head">
+            <button id="btn-leave" class="btn ghost small">离开</button>
+            <div class="room-title">
+              <h2 id="room-name">大厅</h2>
+              <span id="room-status" class="chip">大厅集结</span>
+            </div>
+          </div>
+          <div class="invite">
+            <span class="invite-label">邀请码</span>
+            <button id="btn-copy-code" class="invite-code" title="点击复制">------</button>
+          </div>
+          <div id="player-grid" class="player-grid"></div>
+          <div class="room-actions">
+            <span class="hint" id="room-hint">等待房主开始游戏...</span>
+            <button id="btn-start" class="btn primary big hidden">开始游戏</button>
+          </div>
+          <div class="hud-controls-hint">WASD / 方向键移动 · 空格跳跃 · 鼠标拖动旋转镜头 · 滚轮缩放</div>
+        </div>
+        <aside class="chat glass">
+          <div id="chat-messages" class="chat-messages"></div>
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" maxlength="200" placeholder="说点什么..." autocomplete="off">
+            <button class="btn" type="submit">发送</button>
+          </form>
+        </aside>
+      </div>
+
+      <!-- 转盘 -->
+      <div id="lottery-overlay" class="lottery-overlay hidden">
+        <h2>转 盘 选 游 戏</h2>
+        <div class="wheel-wrap">
+          <div class="wheel-pointer"></div>
+          <canvas id="wheel-canvas" width="440" height="440"></canvas>
+        </div>
+        <div id="lottery-status" class="lottery-status">等待...</div>
+        <button id="btn-spin" class="btn accent big hidden">转！</button>
+      </div>
+
+      <!-- 抽签结果 -->
+      <div id="playlist-panel" class="playlist-panel hidden">
+        <h3>本轮游戏清单</h3>
+        <ol id="playlist-list"></ol>
+        <p class="hint" id="playlist-hint">即将开始第 1 场...</p>
+      </div>
+
+      <!-- 对局 HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-round">
+            <span id="hud-round-label">第 1 / 4 场</span>
+            <strong id="hud-game-name">迷你游戏</strong>
+          </div>
+          <div class="hud-timer" id="hud-timer">1:00</div>
+          <div class="hud-board" id="hud-board"></div>
+        </div>
+        <div id="hud-announce" class="hud-announce"></div>
+        <div id="hud-round-end" class="modal hidden">
+          <div class="modal-card">
+            <h3 id="round-end-title">本 场 结 束</h3>
+            <div id="round-end-rows" class="modal-rows"></div>
+            <p class="hint" id="round-end-next"></p>
+          </div>
+        </div>
+        <div id="hud-game-over" class="modal hidden">
+          <div class="modal-card">
+            <h3>最 终 排 名</h3>
+            <div id="game-over-rows" class="modal-rows"></div>
+            <button id="btn-continue" class="btn primary big">返回大厅</button>
+          </div>
+        </div>
+        <div class="hud-controls-hint">WASD 移动 · 空格跳跃 · 点击 / F 键释放游戏动作 · 鼠标拖动旋转镜头</div>
+      </div>
+
+      <!-- 开场倒计时 -->
+      <div id="countdown-overlay" class="hidden">
+        <div id="countdown-num">3</div>
+      </div>
+
+    </section>
+
+  </div>
+  <div id="toast-container"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

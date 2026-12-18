@@ -1,4 +1,4 @@
-// 相扑擂台：高台 + 霓虹描边，掉下擂台的玩家做坠落动画（scene 处理）。
+// Sumo Arena: a raised platform + neon trim; players knocked off get a falling animation (handled in scene).
 import * as THREE from 'three';
 
 export function build(scene, meta) {

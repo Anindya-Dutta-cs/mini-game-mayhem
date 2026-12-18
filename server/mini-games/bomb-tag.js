@@ -1,4 +1,4 @@
-// 炸弹传递：贴住别人把炸弹传出去，倒计时归零时持有者出局。
+// Bomb Tag: hug others to pass the bomb away; whoever holds it at zero is out.
 import { BaseGame } from './base-game.js';
 
 export class BombTag extends BaseGame {

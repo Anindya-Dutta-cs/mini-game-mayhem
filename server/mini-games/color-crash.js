@@ -1,7 +1,7 @@
-// 颜色对对碰：25 块彩色地板，先公布安全色，然后其余板块塌陷。
+// Color Crash: 25 colored floor tiles; the safe color is revealed first, then the rest collapse.
 import { BaseGame } from './base-game.js';
 
-export const COLOR_NAMES = ['红', '蓝', '黄', '绿'];
+export const COLOR_NAMES = ['Red', 'Blue', 'Yellow', 'Green'];
 
 export class ColorCrash extends BaseGame {
   static id = 'color-crash';

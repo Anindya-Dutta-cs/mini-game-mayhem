@@ -65,7 +65,7 @@ export class BaseGame {
   getResults() {
     const map = new Map(this.players.map((p) => [p.id, p]));
     const order = [...this.alive.map((p) => p.id), ...this.elim.slice().reverse()];
-    return order.map((id) => ({ id, detail: map.get(id)?.alive ? '幸存' : '出局' }));
+    return order.map((id) => ({ id, detail: map.get(id)?.alive ? 'survived' : 'out' }));
   }
 
   state() {
@@ -112,6 +112,6 @@ export class FreeRoam extends BaseGame {
     return this.timeLeft <= 0;
   }
   getResults() {
-    return this.players.map((p) => ({ id: p.id, detail: '自由漫游' }));
+    return this.players.map((p) => ({ id: p.id, detail: 'free roaming' }));
   }
 }

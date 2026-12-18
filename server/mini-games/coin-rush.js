@@ -1,4 +1,4 @@
-// 金币争夺：限时收集，普通金币 +1，金色金币 +3。
+// Coin Rush: timed collection; regular coins +1, gold coins +3.
 import { BaseGame } from './base-game.js';
 
 const COIN_COUNT = 14;
@@ -65,7 +65,7 @@ export class CoinRush extends BaseGame {
   getResults() {
     return [...this.players]
       .sort((a, b) => (this.counts.get(b.id) || 0) - (this.counts.get(a.id) || 0))
-      .map((p) => ({ id: p.id, detail: `${this.counts.get(p.id) || 0} 金币` }));
+      .map((p) => ({ id: p.id, detail: `${this.counts.get(p.id) || 0} coins` }));
   }
 
   state() {

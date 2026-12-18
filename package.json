@@ -1,7 +1,7 @@
 {
   "name": "mini-game-mayhem",
   "version": "0.1.0",
-  "description": "3D 多人浏览器派对小游戏平台（Three.js + Node.js + Socket.IO）",
+  "description": "3D multiplayer browser party game platform (Three.js + Node.js + Socket.IO)",
   "type": "module",
   "main": "server/index.js",
   "scripts": {

@@ -10,5 +10,5 @@ export function escapeHtml(text) {
 }
 
 export function stateLabel(state) {
-  return { lobby: '大厅集结', lottery: '转盘选游戏', 'in-game': '游戏中' }[state] || state;
+  return { lobby: 'In Lobby', lottery: 'Picking Games', 'in-game': 'In Game' }[state] || state;
 }

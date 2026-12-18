@@ -28,7 +28,7 @@ export function showToast(text, kind = 'info') {
 
 export function setRound(info) {
   $('#hud').classList.remove('hidden');
-  $('#hud-round-label').textContent = `第 ${info.roundIndex} / ${info.totalRounds} 场`;
+  $('#hud-round-label').textContent = `Game ${info.roundIndex} / ${info.totalRounds}`;
   $('#hud-game-name').textContent = info.game.name;
   if (info.game.tagline) showAnnounce(`${info.game.name} · ${info.game.tagline}`);
   Sfx.roundEnd();
@@ -100,7 +100,7 @@ export function showAnnounce(text) {
 
 export function showRoundEnd(data) {
   clearInterval(timerInt);
-  $('#round-end-title').textContent = `第 ${data.roundIndex} 场结束 · ${data.game.name}`;
+  $('#round-end-title').textContent = `Game ${data.roundIndex} over · ${data.game.name}`;
   $('#round-end-rows').innerHTML = data.results.map((p, i) => {
     const color = PALETTE[p.colorIndex] || '#ffffff';
     return `<div class="result-row">
@@ -112,8 +112,8 @@ export function showRoundEnd(data) {
     </div>`;
   }).join('');
   $('#round-end-next').textContent = data.hasNext
-    ? `下一场：${data.nextGame ? data.nextGame.name : '...'}`
-    : '即将公布最终排名...';
+    ? `Next up: ${data.nextGame ? data.nextGame.name : '...'}`
+    : 'Final standings coming up...';
   $('#hud-round-end').classList.remove('hidden');
   Sfx.roundEnd();
 }
@@ -122,7 +122,7 @@ export function showGameOver(data, onContinue) {
   clearInterval(timerInt);
   $('#game-over-rows').innerHTML = data.standings.map((p, i) => {
     const color = PALETTE[p.colorIndex] || '#ffffff';
-    const medal = ['冠军', '亚军', '季军'][i] || `${i + 1}th`;
+    const medal = ['1st', '2nd', '3rd'][i] || `${i + 1}th`;
     return `<div class="result-row${i === 0 ? ' champion' : ''}">
       <span class="rank">${medal}</span>
       <span class="dot" style="background:${color}"></span>

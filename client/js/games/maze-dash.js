@@ -1,4 +1,4 @@
-// 迷宫冲刺：InstancedMesh 墙体 + 终点光柱。
+// Maze Dash: InstancedMesh walls + a finish beacon.
 import * as THREE from 'three';
 
 let beacon = null;

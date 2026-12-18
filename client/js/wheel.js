@@ -118,8 +118,8 @@ export function wheelTurn({ spinnerId, spinnerName, spinNumber, totalSpins, meId
   $('#playlist-panel').classList.add('hidden');
   const mine = spinnerId === meId;
   $('#lottery-status').textContent = mine
-    ? `轮到你转盘了！快点击（${spinNumber}/${totalSpins}）`
-    : `${spinnerName} 正在转盘…（${spinNumber}/${totalSpins}）`;
+    ? `Your spin! Click now (${spinNumber}/${totalSpins})`
+    : `${spinnerName} is spinning the wheel... (${spinNumber}/${totalSpins})`;
   const btn = $('#btn-spin');
   btn.classList.toggle('hidden', !mine);
   btn.disabled = mine && !!anim;
@@ -166,7 +166,7 @@ export function wheelResult({ game, spinnerName }) {
     dur: 3200,
     done: () => {
       lastResultIdx = idx;
-      $('#lottery-status').textContent = `${spinnerName} 抽中了「${game.name}」`;
+      $('#lottery-status').textContent = `${spinnerName} drew ${game.name}`;
       startIdle();
     },
   };
@@ -214,7 +214,7 @@ export function showPlaylist(playlist) {
   playlist.forEach((g, i) => {
     const li = document.createElement('li');
     li.innerHTML = `<span class="dot" style="background:${g.color}"></span>
-      <span>第 ${i + 1} 场：<strong>${escapeHtml(g.name)}</strong></span>`;
+      <span>Game ${i + 1}: <strong>${escapeHtml(g.name)}</strong></span>`;
     ol.appendChild(li);
   });
 }

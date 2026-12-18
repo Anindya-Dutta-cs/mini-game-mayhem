@@ -61,7 +61,7 @@ async function main() {
   const b = bot('Bob');
   try {
     // 1. create + join by invite code
-    const created = await ack(a.socket, 'lobby:create', { playerName: 'Alice', lobbyName: '冒烟测试', isPublic: true });
+    const created = await ack(a.socket, 'lobby:create', { playerName: 'Alice', lobbyName: 'Smoke Test', isPublic: true });
     assert(created.ok, 'create lobby');
     const code = created.lobby.inviteCode;
     assert(typeof code === 'string' && code.length === 6, 'invite code exists');

@@ -1,8 +1,8 @@
-// 颜色对对碰：彩色板块，安全色在公布阶段闪烁提示。
+// Color Crash: colored tiles; the safe color blinks during the reveal phase.
 import * as THREE from 'three';
 
 const HEX = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x51cf66];
-const NAMES = ['红', '蓝', '黄', '绿'];
+const NAMES = ['Red', 'Blue', 'Yellow', 'Green'];
 
 let tiles = [];
 let metaNames = NAMES;
@@ -71,8 +71,8 @@ export function apply(scene, g, dt) {
   }
 
   let announce = '';
-  if (g.ph === 'show' && g.safe != null) announce = `快站上「${metaNames[g.safe]}」色块！`;
-  else if (g.ph === 'crash') announce = '别离开安全色块！';
+  if (g.ph === 'show' && g.safe != null) announce = `Quick, stand on the ${metaNames[g.safe]} tile!`;
+  else if (g.ph === 'crash') announce = "Don't leave the safe tile!";
   if (announce && announce !== lastAnnounce && scene.onAnnounce) {
     lastAnnounce = announce;
     scene.onAnnounce(announce);

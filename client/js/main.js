@@ -71,11 +71,11 @@ async function refreshLobbies() {
   const res = await emitAck('lobby:list', {});
   const list = $('#lobby-list');
   if (!res.ok) {
-    list.innerHTML = '<div class="empty">无法加载大厅列表。</div>';
+    list.innerHTML = '<div class="empty">Could not load the lobby list.</div>';
     return;
   }
   if (!res.lobbies.length) {
-    list.innerHTML = '<div class="empty">还没有公开大厅，创建第一个吧！</div>';
+    list.innerHTML = '<div class="empty">No public lobbies yet — be the first to create one!</div>';
     return;
   }
   list.innerHTML = '';
@@ -85,12 +85,12 @@ async function refreshLobbies() {
     const joinable = l.playerCount < l.maxPlayers;
     const info = document.createElement('div');
     info.className = 'lobby-info';
-    const state = l.state === 'in-game' ? '游戏中（可观战）' : l.state === 'lottery' ? '转盘选游戏中（可观战）' : '集结中';
+    const state = l.state === 'in-game' ? 'In game (spectatable)' : l.state === 'lottery' ? 'Picking games (spectatable)' : 'Gathering';
     info.innerHTML = `<strong>${escapeHtml(l.name)}</strong>
-      <span>${l.playerCount}/${l.maxPlayers} 人 · ${state}</span>`;
+      <span>${l.playerCount}/${l.maxPlayers} players · ${state}</span>`;
     const btn = document.createElement('button');
     btn.className = 'btn small';
-    btn.textContent = joinable ? (l.state === 'lobby' ? '进入' : '观战') : '已满';
+    btn.textContent = joinable ? (l.state === 'lobby' ? 'Join' : 'Spectate') : 'Full';
     btn.disabled = !joinable;
     btn.addEventListener('click', async () => {
       const r = await emitAck('lobby:join', { playerName: readName(), lobbyId: l.id });
@@ -118,7 +118,7 @@ $('#btn-refresh').addEventListener('click', refreshLobbies);
 $('#btn-back-menu').addEventListener('click', () => showScreen('screen-menu'));
 
 $('#btn-create').addEventListener('click', async () => {
-  if (!nameOk()) return hud.showToast('请先输入昵称。', 'error');
+  if (!nameOk()) return hud.showToast('Please enter a nickname first.', 'error');
   const res = await emitAck('lobby:create', {
     playerName: readName(),
     lobbyName: $('#input-lobby-name').value.trim(),
@@ -160,7 +160,7 @@ function showRoomPanels(visible) {
 
 $('#btn-leave').addEventListener('click', () => {
   socket.emit('lobby:leave');
-  leaveToMenu('你已离开大厅。');
+  leaveToMenu('You have left the lobby.');
 });
 
 $('#btn-start').addEventListener('click', async () => {
@@ -190,9 +190,9 @@ $('#btn-copy-code').addEventListener('click', async () => {
   const code = $('#btn-copy-code').textContent;
   try {
     await navigator.clipboard.writeText(code);
-    hud.showToast(`邀请码 ${code} 已复制，快分享给朋友！`);
+    hud.showToast(`Invite code ${code} copied — share it with friends!`);
   } catch {
-    hud.showToast(`邀请码：${code}`);
+    hud.showToast(`Invite code: ${code}`);
   }
 });
 
@@ -223,7 +223,7 @@ socket.on('registry', ({ games }) => wheel.initWheel(games));
 socket.on('lobby:state', (state) => {
   const stillIn = state.players.some((p) => p.id === socket.id);
   if (!stillIn) {
-    leaveToMenu('大厅已关闭。');
+    leaveToMenu('The lobby has closed.');
     return;
   }
   app.lobby = state;
@@ -249,11 +249,11 @@ socket.on('lobby:state', (state) => {
   }
   if (me && me.spec && !app.specAnnounced) {
     app.specAnnounced = true;
-    hud.showAnnounce('观战中 · 下一轮开始时自动加入');
+    hud.showAnnounce('Spectating · you will join automatically next round');
   }
 });
 
-socket.on('player:kicked', () => leaveToMenu('你已被房主移出大厅。'));
+socket.on('player:kicked', () => leaveToMenu('You were removed from the lobby by the host.'));
 
 socket.on('lottery:turn', (t) => wheel.wheelTurn({ ...t, meId: socket.id }));
 socket.on('lottery:result', (r) => wheel.wheelResult(r));
@@ -271,7 +271,7 @@ socket.on('game:state', (g) => {
   if (g.playing) {
     // Late joiner spectating a running round: keep frozen, we are spec.
     app.scene.inputFrozen = true;
-    hud.showAnnounce('观战中 · 下一轮开始时自动加入');
+    hud.showAnnounce('Spectating · you will join automatically next round');
   }
 });
 
@@ -292,7 +292,7 @@ socket.on('world:snapshot', (snap) => {
     app.scene.inputFrozen = true;
     if (!app.specAnnounced) {
       app.specAnnounced = true;
-      hud.showAnnounce('观战中 · 下一轮开始时自动加入');
+      hud.showAnnounce('Spectating · you will join automatically next round');
     }
   } else if (me && me.al === false) {
     app.scene.inputFrozen = true;
@@ -310,5 +310,5 @@ socket.on('game:over', (d) => {
 });
 
 socket.on('chat:message', (m) => room.appendChat(m));
-socket.on('disconnect', () => leaveToMenu('与服务器的连接已断开。'));
-socket.on('connect_error', () => hud.showToast('无法连接服务器，请确认服务已启动。', 'error'));
+socket.on('disconnect', () => leaveToMenu('Connection to the server was lost.'));
+socket.on('connect_error', () => hud.showToast('Cannot reach the server. Please make sure it is running.', 'error'));

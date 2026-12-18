@@ -51,7 +51,7 @@ io.on('connection', (socket) => {
   socket.on('lobby:create', (data = {}, cb) => {
     if (typeof cb !== 'function') return;
     const playerName = sanitizeName(data?.playerName, '');
-    if (!playerName) return cb({ ok: false, error: '请先输入昵称。' });
+    if (!playerName) return cb({ ok: false, error: 'Please enter a nickname first.' });
     const lobby = lobbyManager.createLobby({
       hostSocket: socket,
       playerName,
@@ -65,7 +65,7 @@ io.on('connection', (socket) => {
   socket.on('lobby:join', (data = {}, cb) => {
     if (typeof cb !== 'function') return;
     const playerName = sanitizeName(data?.playerName, '');
-    if (!playerName) return cb({ ok: false, error: '请先输入昵称。' });
+    if (!playerName) return cb({ ok: false, error: 'Please enter a nickname first.' });
     const res = lobbyManager.join(socket, {
       playerName,
       lobbyId: data?.lobbyId,
@@ -106,7 +106,7 @@ io.on('connection', (socket) => {
 
   socket.on('lobby:start', (data = {}, cb) => {
     const lobby = lobbyManager.getBySocket(socket);
-    if (!lobby) return cb && cb({ ok: false, error: '你不在任何大厅中。' });
+    if (!lobby) return cb && cb({ ok: false, error: 'You are not in any lobby.' });
     roundManager.startLottery(lobby, socket, typeof cb === 'function' ? cb : undefined);
   });
 

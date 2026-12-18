@@ -21,27 +21,27 @@ function render(state, meId) {
       slot.className = 'player-slot filled' + (p.id === meId ? ' me' : '');
       const scoreBit = state.state !== 'lobby' ? `<span class="pscore">${p.score}</span>` : '';
       const kickBit = iAmHost && p.id !== meId && p.id !== state.hostId
-        ? `<button class="kick-btn" data-target="${p.id}" title="移出大厅">✕</button>`
+        ? `<button class="kick-btn" data-target="${p.id}" title="Remove from lobby">✕</button>`
         : '';
       slot.innerHTML = `<span class="dot" style="background:${PALETTE[p.colorIndex] || '#fff'}"></span>
         <span class="pname">${escapeHtml(p.name)}</span>
-        ${p.id === state.hostId ? '<span class="host-badge">房主</span>' : ''}
-        ${p.spec ? '<span class="spec-badge">观战</span>' : ''}
+        ${p.id === state.hostId ? '<span class="host-badge">Host</span>' : ''}
+        ${p.spec ? '<span class="spec-badge">Spectating</span>' : ''}
         ${kickBit}
         ${scoreBit}`;
     } else {
       slot.className = 'player-slot';
-      slot.innerHTML = '<span class="pname muted">等待玩家...</span>';
+      slot.innerHTML = '<span class="pname muted">Waiting for players...</span>';
     }
     grid.appendChild(slot);
   }
 
   $('#btn-start').classList.toggle('hidden', !(iAmHost && state.state === 'lobby'));
   $('#room-hint').textContent = iAmHost && state.state === 'lobby'
-    ? '想玩的游戏由转盘决定，点击「开始游戏」抽签吧！'
+    ? 'The wheel decides which games you play — hit "Start Game" to spin it!'
     : (state.state === 'lobby'
-      ? '等待房主开始游戏...（在大厅里四处走走）'
-      : '游戏进行中，稳住！');
+      ? 'Waiting for the host to start... (take a stroll around the hub)'
+      : 'Game in progress — hold steady!');
 }
 
 export function bindRoom(lobby, meId) {

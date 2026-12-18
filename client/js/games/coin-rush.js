@@ -1,4 +1,4 @@
-// 金币争夺：金币旋转漂浮，稀有金币更大更亮；靠近自己时被收走会响。
+// Coin Rush: coins spin and float; rare gold coins are bigger and brighter, and chime when collected near you.
 import * as THREE from 'three';
 import { Sfx } from '../sfx.js';
 

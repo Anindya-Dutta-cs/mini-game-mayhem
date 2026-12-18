@@ -1,4 +1,4 @@
-// 激光网格：三横三竖发光激光墙来回扫动。
+// Laser Grid: three horizontal and three vertical glowing laser walls sweep back and forth.
 import * as THREE from 'three';
 
 const beams = [];

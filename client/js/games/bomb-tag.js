@@ -1,4 +1,4 @@
-// 炸弹传递：炸弹悬浮在持有者头顶，倒计时越少闪得越急。
+// Bomb Tag: the bomb hovers over the holder's head, blinking faster as the countdown runs out.
 import * as THREE from 'three';
 import { Sfx } from '../sfx.js';
 

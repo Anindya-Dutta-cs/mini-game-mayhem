@@ -1,4 +1,4 @@
-// 雪球大作战：冰面 + 掩体 + 飞行的雪球。
+// Snowball Splat: an icy floor + cover blocks + snowballs in flight.
 import * as THREE from 'three';
 
 const pool = new Map();

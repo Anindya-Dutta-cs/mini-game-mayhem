@@ -1,4 +1,4 @@
-// 岩浆地板：6x6 板块，预警橙色闪烁、岩浆红色发光。
+// Floor is Lava: a 6x6 grid of tiles; warnings blink orange and lava glows red.
 import * as THREE from 'three';
 
 const SAFE = 0x51cf66;

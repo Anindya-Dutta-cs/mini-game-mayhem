@@ -12,14 +12,14 @@ import { SnowballSplat } from './snowball-splat.js';
 import { FreeRoam } from './base-game.js';
 
 export const GAMES = [
-  { id: 'sumo-arena',     name: '相扑擂台',   color: '#ff6b6b', weight: 2, tagline: '把对手撞下擂台，点击冲刺助你一臂之力' },
-  { id: 'floor-is-lava',  name: '岩浆地板',   color: '#ff922b', weight: 2, tagline: '地面板块会随机变成岩浆，活到最后' },
-  { id: 'bomb-tag',       name: '炸弹传递',   color: '#fa5252', weight: 2, tagline: '贴住队友把炸弹传出去，别留到最后' },
-  { id: 'coin-rush',      name: '金币争夺',   color: '#ffd43b', weight: 3, tagline: '限时抢金币，金色金币一颗顶三颗' },
-  { id: 'laser-grid',     name: '激光网格',   color: '#4dabf7', weight: 2, tagline: '躲开越扫越快的激光墙' },
-  { id: 'color-crash',    name: '颜色对对碰', color: '#51cf66', weight: 2, tagline: '只有安全颜色的板块可以站' },
-  { id: 'maze-dash',      name: '迷宫冲刺',   color: '#9775fa', weight: 2, tagline: '穿越迷宫，第一个冲向终点光柱' },
-  { id: 'snowball-splat', name: '雪球大作战', color: '#38d9a9', weight: 2, tagline: '鼠标瞄准！被击中 3 次会被冻结' },
+  { id: 'sumo-arena',     name: 'Sumo Arena',     color: '#ff6b6b', weight: 2, tagline: 'Ram rivals off the platform — click to dash' },
+  { id: 'floor-is-lava',  name: 'Floor is Lava',  color: '#ff922b', weight: 2, tagline: 'Floor tiles turn to lava at random — be the last one standing' },
+  { id: 'bomb-tag',       name: 'Bomb Tag',       color: '#fa5252', weight: 2, tagline: 'Hug teammates to pass the bomb along — just do not be holding it last' },
+  { id: 'coin-rush',      name: 'Coin Rush',      color: '#ffd43b', weight: 3, tagline: 'Grab coins against the clock — gold coins count triple' },
+  { id: 'laser-grid',     name: 'Laser Grid',     color: '#4dabf7', weight: 2, tagline: 'Dodge laser walls that sweep ever faster' },
+  { id: 'color-crash',    name: 'Color Crash',    color: '#51cf66', weight: 2, tagline: 'Only tiles of the safe color can be stood on' },
+  { id: 'maze-dash',      name: 'Maze Dash',      color: '#9775fa', weight: 2, tagline: 'Race through the maze to the finish beacon' },
+  { id: 'snowball-splat', name: 'Snowball Splat', color: '#38d9a9', weight: 2, tagline: 'Aim with the mouse! Three hits and you are frozen' },
 ];
 
 const ACTIVE_GAMES = {
@@ -38,7 +38,7 @@ export function gameClass(id) {
 }
 
 export function gameDef(id) {
-  return GAMES.find((g) => g.id === id) || { id: 'free-roam', name: '自由漫游', color: '#9aa3c7', tagline: '随便逛逛' };
+  return GAMES.find((g) => g.id === id) || { id: 'free-roam', name: 'Free Roam', color: '#9aa3c7', tagline: 'Just hang out' };
 }
 
 // Pick a game for the wheel, preferring games not already in the playlist.

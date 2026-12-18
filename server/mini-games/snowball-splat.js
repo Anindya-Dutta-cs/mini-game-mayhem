@@ -1,4 +1,4 @@
-// 雪球大作战：鼠标瞄准，点击/F 发射雪球，中 3 球冻结。
+// Snowball Splat: aim with the mouse, click/F to throw; three hits freezes you.
 import { BaseGame } from './base-game.js';
 import { collideWalls } from '../physics.js';
 
@@ -123,7 +123,7 @@ export class SnowballSplat extends BaseGame {
     const k = (id) => this.kills.get(id) || 0;
     return [...this.players]
       .sort((a, b) => (b.alive - a.alive) || (k(b.id) - k(a.id)) || (b.hp - a.hp))
-      .map((p) => ({ id: p.id, detail: `${k(p.id)} 击倒 · 剩 ${Math.max(0, p.hp)} HP` }));
+      .map((p) => ({ id: p.id, detail: `${k(p.id)} splats · ${Math.max(0, p.hp)} HP left` }));
   }
 
   state() {

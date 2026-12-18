@@ -1,4 +1,4 @@
-// 岩浆地板：6x6 板块轮流预警 -> 变岩浆，踩到就出局，节奏越来越快。
+// Floor is Lava: 6x6 tiles cycle warning -> lava; touch it and you are out, and the tempo keeps accelerating.
 import { BaseGame } from './base-game.js';
 
 export class FloorIsLava extends BaseGame {

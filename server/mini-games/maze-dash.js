@@ -1,4 +1,4 @@
-// 迷宫冲刺：随机生成的迷宫（递归回溯），从左下角冲向右上角光柱。
+// Maze Dash: a randomly generated maze (recursive backtracker); sprint from the bottom-left corner to the beacon at the top-right.
 import { BaseGame } from './base-game.js';
 import { collideWalls } from '../physics.js';
 
@@ -105,7 +105,7 @@ export class MazeDash extends BaseGame {
       .map((p) => ({ p, d: Math.hypot(p.x - this.finish.x, p.z - this.finish.z) }))
       .sort((a, b) => a.d - b.d);
     const order = [...this.finished, ...rest.map((r) => r.p.id)];
-    return order.map((id) => ({ id, detail: done.has(id) ? '完赛' : '未完赛' }));
+    return order.map((id) => ({ id, detail: done.has(id) ? 'finished' : 'DNF' }));
   }
 
   state() {

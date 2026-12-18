@@ -1,4 +1,4 @@
-// 相扑擂台：圆形擂台，把对手撞下台。点击/按 F 冲刺。
+// Sumo Arena: a circular ring; knock opponents off it. Click/press F to dash.
 import { BaseGame } from './base-game.js';
 
 export class SumoArena extends BaseGame {

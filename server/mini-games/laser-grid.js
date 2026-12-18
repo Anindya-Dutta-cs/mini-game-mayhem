@@ -1,5 +1,5 @@
-// 激光网格：三横三竖激光墙来回扫动，越到后面越快。
-// axis 'x' = 激光墙沿 X 轴方向延伸，位置在 Z 上来回移动。
+// Laser Grid: three horizontal + three vertical laser walls sweep back and forth, faster over time.
+// axis 'x' = the wall extends along the X axis; its position oscillates along Z.
 import { BaseGame } from './base-game.js';
 
 export class LaserGrid extends BaseGame {

@@ -1,0 +1,148 @@
+// HUD: toasts, round header, countdown, live board, round-end and game-over modals.
+import { PALETTE, escapeHtml } from './shared.js';
+import { Sfx } from './sfx.js';
+
+let timerInt = null;
+let skewMs = 0;
+let endsAt = 0;
+let announceT = null;
+
+function $(sel) {
+  return document.querySelector(sel);
+}
+
+function fmt(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function showToast(text, kind = 'info') {
+  const box = $('#toast-container');
+  const el = document.createElement('div');
+  el.className = 'toast' + (kind === 'error' ? ' error' : '');
+  el.textContent = text;
+  box.appendChild(el);
+  setTimeout(() => el.classList.add('out'), 2600);
+  setTimeout(() => el.remove(), 3100);
+}
+
+export function setRound(info) {
+  $('#hud').classList.remove('hidden');
+  $('#hud-round-label').textContent = `第 ${info.roundIndex} / ${info.totalRounds} 场`;
+  $('#hud-game-name').textContent = info.game.name;
+  if (info.game.tagline) showAnnounce(`${info.game.name} · ${info.game.tagline}`);
+  Sfx.roundEnd();
+}
+
+export function onBegin({ endsAt, serverNow }) {
+  skewMs = serverNow - Date.now();
+  startTimer(endsAt);
+}
+
+export function setGameTime(seconds) {
+  // Server-driven resync (used when there is no authoritative timer yet).
+  if (!timerInt) startTimer(Date.now() + seconds * 1000);
+}
+
+function startTimer(at) {
+  endsAt = at;
+  clearInterval(timerInt);
+  const el = $('#hud-timer');
+  const upd = () => {
+    const rem = endsAt - (Date.now() + skewMs);
+    el.textContent = fmt(rem);
+    el.classList.toggle('low', rem < 10000);
+  };
+  upd();
+  timerInt = setInterval(upd, 250);
+}
+
+export function showCountdown(t) {
+  const el = $('#countdown-overlay');
+  const num = $('#countdown-num');
+  num.textContent = t;
+  el.classList.remove('hidden');
+  num.classList.remove('pop');
+  void num.offsetWidth;
+  num.classList.add('pop');
+  Sfx.countdown(t === 1);
+}
+
+export function hideCountdown() {
+  $('#countdown-overlay').classList.add('hidden');
+}
+
+// list: snapshot players; shows the running total score with alive dimming.
+export function updateBoard(list, meId) {
+  const rows = [...list]
+    .sort((a, b) => (b.sc ?? 0) - (a.sc ?? 0))
+    .slice(0, 8);
+  $('#hud-board').innerHTML = rows.map((p) => {
+    const color = PALETTE[p.c] || '#ffffff';
+    const dead = p.al === false || p.sp;
+    return `<div class="board-row${p.id === meId ? ' me' : ''}${dead ? ' dead' : ''}">
+      <span class="dot" style="background:${color}"></span>
+      <span class="bname">${escapeHtml(p.n)}</span>
+      <b>${p.sc ?? 0}</b>
+    </div>`;
+  }).join('');
+}
+
+export function showAnnounce(text) {
+  const el = $('#hud-announce');
+  el.textContent = text;
+  el.classList.remove('hidden', 'anim');
+  void el.offsetWidth; // restart the animation
+  el.classList.add('anim');
+  clearTimeout(announceT);
+  announceT = setTimeout(() => el.classList.add('hidden'), 2500);
+}
+
+export function showRoundEnd(data) {
+  clearInterval(timerInt);
+  $('#round-end-title').textContent = `第 ${data.roundIndex} 场结束 · ${data.game.name}`;
+  $('#round-end-rows').innerHTML = data.results.map((p, i) => {
+    const color = PALETTE[p.colorIndex] || '#ffffff';
+    return `<div class="result-row">
+      <span class="rank">${i + 1}</span>
+      <span class="dot" style="background:${color}"></span>
+      <span class="rname">${escapeHtml(p.name)}</span>
+      <span class="delta">${escapeHtml(p.detail || '')} +${p.pts}</span>
+      <b class="score">${p.totalScore}</b>
+    </div>`;
+  }).join('');
+  $('#round-end-next').textContent = data.hasNext
+    ? `下一场：${data.nextGame ? data.nextGame.name : '...'}`
+    : '即将公布最终排名...';
+  $('#hud-round-end').classList.remove('hidden');
+  Sfx.roundEnd();
+}
+
+export function showGameOver(data, onContinue) {
+  clearInterval(timerInt);
+  $('#game-over-rows').innerHTML = data.standings.map((p, i) => {
+    const color = PALETTE[p.colorIndex] || '#ffffff';
+    const medal = ['冠军', '亚军', '季军'][i] || `${i + 1}th`;
+    return `<div class="result-row${i === 0 ? ' champion' : ''}">
+      <span class="rank">${medal}</span>
+      <span class="dot" style="background:${color}"></span>
+      <span class="rname">${escapeHtml(p.name)}</span>
+      <b class="score">${p.score}</b>
+    </div>`;
+  }).join('');
+  const btn = $('#btn-continue');
+  btn.onclick = () => onContinue();
+  $('#hud-game-over').classList.remove('hidden');
+  Sfx.win();
+}
+
+export function hideOverlays() {
+  ['#hud-round-end', '#hud-game-over', '#hud-announce'].forEach((s) => $(s).classList.add('hidden'));
+  hideCountdown();
+  clearInterval(timerInt);
+}
+
+export function hideHud() {
+  hideOverlays();
+  $('#hud').classList.add('hidden');
+}

@@ -547,6 +547,47 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
   text-align: center;
 }
 
+/* ---------- brief-disconnect reconnect ---------- */
+
+#reconnect-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(9, 11, 26, 0.72);
+  pointer-events: none;
+}
+.reconnect-card { text-align: center; }
+.reconnect-card h3 { margin: 18px 0 6px; color: var(--accent); letter-spacing: 3px; }
+.reconnect-card p { margin: 0; color: var(--muted); }
+.reconnect-spinner {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+  border: 4px solid rgba(255, 212, 59, 0.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: reconnect-spin 0.9s linear infinite;
+}
+@keyframes reconnect-spin { to { transform: rotate(360deg); } }
+
+/* Player-grid badge + scoreboard dimming for a held seat */
+.reconnect-badge {
+  font-size: 10px;
+  letter-spacing: 1px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 169, 77, 0.18);
+  color: #ffa94d;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: reconnect-pulse 1.2s ease-in-out infinite;
+}
+@keyframes reconnect-pulse { 50% { opacity: 0.45; } }
+.board-row.dc { opacity: 0.55; }
+
 /* ---------- scrollbars ---------- */
 
 .chat-messages::-webkit-scrollbar, .lobby-list::-webkit-scrollbar { width: 8px; }

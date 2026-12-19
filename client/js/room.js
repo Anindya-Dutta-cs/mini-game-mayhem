@@ -27,6 +27,7 @@ function render(state, meId) {
         <span class="pname">${escapeHtml(p.name)}</span>
         ${p.id === state.hostId ? '<span class="host-badge">Host</span>' : ''}
         ${p.spec ? '<span class="spec-badge">Spectating</span>' : ''}
+        ${p.conn === false ? '<span class="reconnect-badge">Reconnecting</span>' : ''}
         ${kickBit}
         ${scoreBit}`;
     } else {

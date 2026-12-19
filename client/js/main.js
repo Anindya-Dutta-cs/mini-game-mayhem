@@ -201,6 +201,7 @@ $('#btn-continue').addEventListener('click', () => {
 });
 
 function leaveToMenu(msg) {
+  endReconnectWait();
   if (app.scene) {
     app.scene.dispose();
     app.scene = null;
@@ -214,6 +215,36 @@ function leaveToMenu(msg) {
   showRoomPanels(false);
   showScreen('screen-menu');
   if (msg) hud.showToast(msg);
+}
+
+/* ---------------- brief-disconnect recovery ---------------- */
+
+// A bit longer than the server's recovery window, so a client that can
+// come back always gets the chance before we give up on the room.
+const RECONNECT_GIVEUP_MS = 25000;
+
+const reconnect = { pending: false, timer: null };
+
+function beginReconnectWait() {
+  if (reconnect.pending) return;
+  reconnect.pending = true;
+  hud.showReconnect();
+  reconnect.timer = setTimeout(() => {
+    if (reconnect.pending) giveUpReconnect('Connection to the server was lost.');
+  }, RECONNECT_GIVEUP_MS);
+}
+
+function endReconnectWait() {
+  if (!reconnect.pending) return;
+  reconnect.pending = false;
+  clearTimeout(reconnect.timer);
+  reconnect.timer = null;
+  hud.hideReconnect();
+}
+
+function giveUpReconnect(msg) {
+  endReconnectWait();
+  leaveToMenu(msg);
 }
 
 /* ---------------- socket wiring ---------------- */
@@ -310,5 +341,32 @@ socket.on('game:over', (d) => {
 });
 
 socket.on('chat:message', (m) => room.appendChat(m));
-socket.on('disconnect', () => leaveToMenu('Connection to the server was lost.'));
-socket.on('connect_error', () => hud.showToast('Cannot reach the server. Please make sure it is running.', 'error'));
+
+// Brief disconnect while in a room: hold the seat and wait for the socket
+// to restore its session (same id, missed packets replayed) instead of
+// tearing the room down.
+socket.on('disconnect', () => {
+  if (app.lobby) beginReconnectWait();
+  else hud.showToast('Connection to the server was lost.', 'error');
+});
+
+socket.on('connect', () => {
+  if (!reconnect.pending) return;
+  if (socket.recovered) {
+    // Session restored: same socket id, same seat, nothing else to do.
+    endReconnectWait();
+    hud.showToast('Back online — your seat was saved!');
+  } else {
+    // The recovery window passed (or the server restarted): identity lost.
+    giveUpReconnect('Your connection could not be restored.');
+  }
+});
+
+// The server dropped the seat while we were offline (kicked, or the
+// lobby emptied out): recovery restored the socket but not the seat.
+socket.on('lobby:dropped', () => giveUpReconnect('You lost your seat while offline.'));
+
+socket.on('connect_error', () => {
+  if (reconnect.pending) return; // already surfaced by the reconnect overlay
+  hud.showToast('Cannot reach the server. Please make sure it is running.', 'error');
+});

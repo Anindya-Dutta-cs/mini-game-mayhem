@@ -72,6 +72,16 @@ export function hideCountdown() {
   $('#countdown-overlay').classList.add('hidden');
 }
 
+// Brief-disconnect overlay: shown while auto-reconnecting, hidden once the
+// session is restored (or the room is abandoned).
+export function showReconnect() {
+  $('#reconnect-overlay').classList.remove('hidden');
+}
+
+export function hideReconnect() {
+  $('#reconnect-overlay').classList.add('hidden');
+}
+
 // list: snapshot players; shows the running total score with alive dimming.
 export function updateBoard(list, meId) {
   const rows = [...list]
@@ -80,7 +90,8 @@ export function updateBoard(list, meId) {
   $('#hud-board').innerHTML = rows.map((p) => {
     const color = PALETTE[p.c] || '#ffffff';
     const dead = p.al === false || p.sp;
-    return `<div class="board-row${p.id === meId ? ' me' : ''}${dead ? ' dead' : ''}">
+    const dc = p.dc === true; // seat held during a brief disconnect
+    return `<div class="board-row${p.id === meId ? ' me' : ''}${dead ? ' dead' : ''}${dc ? ' dc' : ''}">
       <span class="dot" style="background:${color}"></span>
       <span class="bname">${escapeHtml(p.n)}</span>
       <b>${p.sc ?? 0}</b>

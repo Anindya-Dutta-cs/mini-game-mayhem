@@ -41,8 +41,12 @@ export function apply(scene, g, dt) {
     lastPos.set(c.i, { x: c.x, z: c.z });
     let m = pool.get(c.i);
     if (!m) {
+      // Stand the coin on its edge (baked into the geometry) so the spin
+      // around Y below is actually visible, like a classic pickup coin.
+      const geo = new THREE.CylinderGeometry(c.g ? 0.52 : 0.36, c.g ? 0.52 : 0.36, 0.1, 22);
+      geo.rotateX(Math.PI / 2);
       m = new THREE.Mesh(
-        new THREE.CylinderGeometry(c.g ? 0.52 : 0.36, c.g ? 0.52 : 0.36, 0.1, 22),
+        geo,
         new THREE.MeshStandardMaterial({
           color: c.g ? 0xfff3bf : 0xffd43b,
           emissive: c.g ? 0x6b5a00 : 0x3f3200,
@@ -51,10 +55,15 @@ export function apply(scene, g, dt) {
         })
       );
       m.castShadow = true;
+      // Deterministic float phase per coin (c.i is a string like "c12";
+      // multiplying it directly yields NaN and hid every coin).
+      let ph = 0;
+      for (const ch of String(c.i)) ph = (ph * 31 + ch.charCodeAt(0)) % 997;
+      m.userData.ph = ph;
       scene.envGroup.add(m);
       pool.set(c.i, m);
     }
-    m.position.set(c.x, 0.8 + Math.sin(clockT * 2.6 + c.i * 1.7) * 0.12, c.z);
+    m.position.set(c.x, 0.9 + Math.sin(clockT * 2.6 + m.userData.ph) * 0.12, c.z);
     m.rotation.y += dt * 3;
   }
 

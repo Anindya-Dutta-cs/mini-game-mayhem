@@ -62,6 +62,7 @@ export class GameScene {
     this.inputFrozen = true; // frozen during countdown / spectating / dead
 
     this._aimVec = { x: 0, z: 1 };
+    this._aimFresh = false; // true once the mouse has aimed at least once
     this._jumpQueued = false;
     this._serverPos = null;  // { x, y, z, yaw, spd, alive } for the local player
     this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -122,7 +123,10 @@ export class GameScene {
     this._onMouseDown = (e) => { if (e.button === 0) this._downPt = { x: e.clientX, y: e.clientY }; };
     this._onMouseUp = (e) => {
       if (e.button !== 0 || !this._downPt) return;
-      if (Math.hypot(e.clientX - this._downPt.x, e.clientY - this._downPt.y) < 6) this.fireAction();
+      // Slightly forgiving threshold: a quick click in the heat of play
+      // drifts a few pixels, and eating it as a camera drag made clicks
+      // feel dead.
+      if (Math.hypot(e.clientX - this._downPt.x, e.clientY - this._downPt.y) < 10) this.fireAction();
       this._downPt = null;
     };
     canvas.addEventListener('mousedown', this._onMouseDown);
@@ -357,6 +361,9 @@ export class GameScene {
         p.group.rotation.x = 0;
         p.group.position.y = 0;
       }
+      // A dash (sumo) is an instant server-side lunge; snap to it instead
+      // of letting the soft sync smear the movement into a mushy nudge.
+      if (st === 'dash' && raw.id === this.localId) this.hardSnap = true;
       if (st === 'frozen') p.body.material.color.set(0x9fd8ff);
       else if (st === 'finish') p.body.material.color.set(0xffd54a);
       else p.body.material.color.copy(p.baseColor);
@@ -381,13 +388,17 @@ export class GameScene {
       if (l > 0.4) {
         this._aimVec.x = dx / l;
         this._aimVec.z = dz / l;
+        this._aimFresh = true;
       }
     }
   }
 
   fireAction() {
     if (this.onAction && !this.inputFrozen) {
-      this.onAction({ aim: { x: this._aimVec.x, z: this._aimVec.z } });
+      // Only attach an aim once the mouse has actually aimed - otherwise a
+      // keyboard-only player would shoot/dash toward an arbitrary default.
+      const aim = this._aimFresh ? { x: this._aimVec.x, z: this._aimVec.z } : null;
+      this.onAction(aim ? { aim } : {});
     }
   }
 

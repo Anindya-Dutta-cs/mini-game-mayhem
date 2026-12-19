@@ -56,10 +56,14 @@ export class SnowballSplat extends BaseGame {
     p.cd = 0.55;
     p.st = 'throw';
     p.stT = 0.2;
+    // Spawn the ball well inside the player's clearance from cover
+    // (collideWalls keeps players 0.5 out of obstacles): a 0.9 offset
+    // could start inside an obstacle when throwing right next to it,
+    // making the ball vanish the same tick - as if nothing was thrown.
     this.balls.push({
       id: this.nextId++,
-      x: +(p.x + dx * 0.9).toFixed(2),
-      z: +(p.z + dz * 0.9).toFixed(2),
+      x: +(p.x + dx * 0.4).toFixed(2),
+      z: +(p.z + dz * 0.4).toFixed(2),
       vx: dx * 15,
       vz: dz * 15,
       life: 1.5,

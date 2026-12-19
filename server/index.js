@@ -153,3 +153,20 @@ io.on('connection', (socket) => {
 httpServer.listen(PORT, () => {
   console.log(`[mini-game-mayhem] listening on http://localhost:${PORT}`);
 });
+
+// Clean process shutdown: stop every tick loop and round timer, drop all
+// socket connections, then exit. Without this, SIGTERM relies on the
+// default signal disposition and anything tracking the process (like the
+// smoke test) waits on open sockets and interval handles.
+function shutdown(signal) {
+  console.log(`\n[mini-game-mayhem] ${signal} received, shutting down...`);
+  roundManager.shutdown(); // stops all 20 Hz ticks and round timers
+  io.close(); // closes the Socket.IO server and every client socket
+  httpServer.close(() => process.exit(0));
+  // Safety net so teardown can never hang (unref'd: it never keeps the
+  // process alive on its own).
+  setTimeout(() => process.exit(0), 2000).unref();
+}
+
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));

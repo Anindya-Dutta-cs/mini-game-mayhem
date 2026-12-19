@@ -54,6 +54,12 @@ export class RoundManager {
     this.sessions.delete(lobbyId);
   }
 
+  // Stop every session at once (tick + timers). Used on process shutdown
+  // so no stray 20 Hz interval keeps the server alive.
+  shutdown() {
+    for (const lobbyId of [...this.sessions.keys()]) this.cancel(lobbyId);
+  }
+
   schedule(session, ms, fn) {
     const t = setTimeout(() => {
       session.timers.delete(t);

@@ -1,8 +1,10 @@
 // Integration smoke test: boots the real server, drives two bot clients
 // through the full flow (join -> lobby hub -> wheel -> countdown -> rounds
-// -> standings -> back to hub) and asserts the key events arrive.
+// -> standings -> back to hub), then verifies the server shuts down
+// cleanly and that this process exits right after reporting.
 // Run: node test/smoke.js
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { io } from 'socket.io-client';
 
 const PORT = 3137;
@@ -14,6 +16,19 @@ function assert(cond, msg) {
     console.error('ASSERT FAILED:', msg);
     throw new Error(msg);
   }
+}
+
+// Poll a condition until it holds or the deadline passes. Unlike
+// Promise.race([cond, wait(ms)]) this never leaves an orphaned timer
+// running after the condition is met - the failure mode that used to
+// keep this test process alive long after it printed its result.
+async function waitFor(cond, ms, step = 150) {
+  const deadline = Date.now() + ms;
+  while (!cond()) {
+    if (Date.now() >= deadline) return false;
+    await wait(Math.min(step, deadline - Date.now()));
+  }
+  return true;
 }
 
 function bot(name) {
@@ -44,6 +59,23 @@ const ack = (s, ev, payload) => new Promise((resolve) => {
   s.timeout(4000).emit(ev, payload, (err, res) => resolve(err ? { ok: false, error: err.message } : res));
 });
 
+// Stop the spawned server: ask nicely with SIGTERM, escalate to SIGKILL
+// if it ignores that, and report how the process ended so the caller can
+// assert a clean exit (exit code 0, not death by signal).
+async function stopServer(server) {
+  if (server.exitCode !== null || server.signalCode !== null) {
+    return { clean: false, code: server.exitCode, signal: server.signalCode };
+  }
+  const exited = once(server, 'exit');
+  server.kill('SIGTERM');
+  const inTime = await Promise.race([exited.then(() => true), wait(4000).then(() => false)]);
+  if (!inTime) {
+    server.kill('SIGKILL');
+    await exited;
+  }
+  return { clean: server.exitCode === 0, code: server.exitCode, signal: server.signalCode };
+}
+
 async function main() {
   const server = spawn(process.execPath, ['server/index.js'], {
     env: { ...process.env, PORT: String(PORT), MGM_TIME_SCALE: '0.12' },
@@ -59,6 +91,7 @@ async function main() {
 
   const a = bot('Alice');
   const b = bot('Bob');
+  let stop = null;
   try {
     // 1. create + join by invite code
     const created = await ack(a.socket, 'lobby:create', { playerName: 'Alice', lobbyName: 'Smoke Test', isPublic: true });
@@ -92,79 +125,56 @@ async function main() {
     c.socket.disconnect();
 
     // 4. start the lottery; bots auto-spin when it is their turn
-    const lotteryDone = new Promise((resolve) => {
-      const check = () => {
-        if (a.playlistDone) resolve();
-      };
-      a.playlistDone = false;
-      for (const botClient of [a, b]) {
-        botClient.socket.on('lottery:turn', (t) => {
-          if (t.spinnerId === botClient.socket.id) botClient.socket.emit('lottery:spin');
-        });
-      }
-      a.socket.on('lottery:complete', () => { a.playlistDone = true; check(); });
-    });
+    a.playlistDone = false;
+    for (const botClient of [a, b]) {
+      botClient.socket.on('lottery:turn', (t) => {
+        if (t.spinnerId === botClient.socket.id) botClient.socket.emit('lottery:spin');
+      });
+    }
+    a.socket.on('lottery:complete', () => { a.playlistDone = true; });
     const started = await ack(a.socket, 'lobby:start', {});
     assert(started.ok, 'host can start: ' + JSON.stringify(started));
     const badStart = await ack(b.socket, 'lobby:start', {});
     assert(!badStart.ok, 'non-host cannot start');
-    await Promise.race([lotteryDone, wait(30000)]);
-    assert(a.playlistDone, 'lottery completes (2 players -> 4 spins)');
+    assert(await waitFor(() => a.playlistDone, 30000, 200), 'lottery completes (2 players -> 4 spins)');
 
     // 5. round flow: countdown -> begin -> snapshots with game state
-    await Promise.race([
-      (async () => { while (!a.got('game:begin')) await wait(100); })(),
-      wait(20000),
-    ]);
+    assert(await waitFor(() => a.got('game:begin'), 20000, 100), 'game:begin received');
     assert(a.got('game:state'), 'game:state received');
     assert(a.got('game:countdown'), 'countdown received');
-    assert(a.got('game:begin'), 'game:begin received');
 
-    let snapWithG = null;
-    await Promise.race([
-      (async () => {
-        while (!snapWithG) {
-          for (let i = a.events.length - 1; i >= 0; i--) {
-            const e = a.events[i];
-            if (e.ev === 'world:snapshot' && e.args[0] && e.args[0].g) {
-              snapWithG = e.args[0];
-              break;
-            }
-          }
-          await wait(100);
-        }
-      })(),
-      wait(8000),
-    ]);
-    assert(snapWithG, 'world:snapshot with game state (g) received');
+    const hasGameSnapshot = () => a.events.some((e) => e.ev === 'world:snapshot' && e.args[0] && e.args[0].g);
+    assert(await waitFor(hasGameSnapshot, 8000, 100), 'world:snapshot with game state (g) received');
+    const snapWithG = a.events.filter((e) => e.ev === 'world:snapshot' && e.args[0] && e.args[0].g).pop().args[0];
     assert(snapWithG.players.length === 2, 'both players in snapshot');
     assert(snapWithG.players.every((p) => Number.isFinite(p.x) && Number.isFinite(p.z)), 'finite positions');
 
     // 6. rounds roll through the playlist to the final standings
-    await Promise.race([
-      (async () => { while (!a.got('game:over')) await wait(200); })(),
-      wait(180000),
-    ]);
+    assert(await waitFor(() => a.got('game:over'), 180000, 200), 'game:over (final standings) received');
     assert(a.got('round:end'), 'round:end received');
-    assert(a.got('game:over'), 'game:over (final standings) received');
 
     // 7. back to the hub afterwards
-    await Promise.race([
-      (async () => { while (!a.hubReturned) await wait(300); })(),
-      wait(20000),
-    ]);
-    assert(a.hubReturned, 'lobby returns to hub state');
-
-    console.log('\nSMOKE TEST PASSED - full flow works end to end.');
+    assert(await waitFor(() => a.hubReturned, 20000, 300), 'lobby returns to hub state');
   } finally {
     a.socket.disconnect();
     b.socket.disconnect();
-    server.kill('SIGTERM');
-    await wait(300);
+    stop = await stopServer(server);
   }
+
+  // 8. clean shutdown is part of the contract: the server must tear
+  // itself down on SIGTERM. That is what guarantees this test can never
+  // leak a spawned process after it reports.
+  assert(stop.clean, `server shuts down cleanly on SIGTERM (code=${stop.code}, signal=${stop.signal})`);
+  console.log('Server shut down cleanly (SIGTERM -> exit 0).');
+  console.log('\nSMOKE TEST PASSED - full flow works end to end.');
 }
 
-main().catch((err) => {
-  console.error('\nSMOKE TEST FAILED:', err.message);
-  process.exit(1);
-});
+// The explicit exit is deliberate: report, release the port, end. Even if
+// a future change leaks a handle, this test process still terminates.
+main().then(
+  () => process.exit(0),
+  (err) => {
+    console.error('\nSMOKE TEST FAILED:', err.message);
+    process.exit(1);
+  },
+);

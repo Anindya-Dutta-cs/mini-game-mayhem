@@ -19,6 +19,7 @@ export class LaserGrid extends BaseGame {
     for (const p of this.players) p.speed = 5.2;
     this.t = 0;
     this.mul = 1;
+    this.grace = 3.0; // starting buffer: watch the beams sweep before they turn lethal
     this.beams = [];
     for (let i = 0; i < 3; i++) {
       this.beams.push({ axis: 'x', mid: (i - 1) * 7, amp: 5.2, sp: 0.55 + i * 0.12, ph: Math.random() * 6.28 });
@@ -39,7 +40,7 @@ export class LaserGrid extends BaseGame {
     this.t += dt;
     this.mul = 1 + Math.max(0, this.constructor.duration - this.timeLeft) / this.constructor.duration * 1.2;
 
-    if (this.t <= 1.5) return; // short grace period so everyone can react
+    if (this.t <= this.grace) return; // starting buffer so everyone can read the patterns
 
     for (const p of this.players) {
       if (!p.alive) continue;

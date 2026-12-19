@@ -84,13 +84,26 @@ export class SumoArena extends BaseGame {
     }
   }
 
-  onAction(p) {
+  onAction(p, data) {
     if (!p.alive || p.dashCd > 0) return;
     p.dashCd = 2.2;
     p.st = 'dash';
     p.stT = 0.35;
-    p.vx += Math.sin(p.yaw) * 13;
-    p.vz += Math.cos(p.yaw) * 13;
+    // Dash toward the mouse aim when the client provides one (click/F with
+    // a used mouse), otherwise toward the direction the player faces.
+    let dx = Math.sin(p.yaw);
+    let dz = Math.cos(p.yaw);
+    const a = data && data.aim;
+    if (a && Number.isFinite(a.x) && Number.isFinite(a.z)) {
+      const l = Math.hypot(a.x, a.z);
+      if (l > 0.001) {
+        dx = a.x / l;
+        dz = a.z / l;
+        p.yaw = Math.atan2(dx, dz); // face where you lunge
+      }
+    }
+    p.vx += dx * 13;
+    p.vz += dz * 13;
   }
 
   isOver() {

@@ -86,7 +86,9 @@ export class FloorIsLava extends BaseGame {
     }
     if (this.phase === 'lava') {
       for (const p of this.players) {
-        if (p.alive && this.tiles[this.tileAt(p)] === 2) this.eliminate(p);
+        // Airborne players are safe: a well-timed jump can clear a lava
+        // tile (apex ~1.3 units). Only touch the lava while low enough.
+        if (p.alive && p.y < 0.4 && this.tiles[this.tileAt(p)] === 2) this.eliminate(p);
       }
     }
   }

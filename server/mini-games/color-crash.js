@@ -1,7 +1,8 @@
-// Color Crash: 25 colored floor tiles; the safe color is revealed first, then the rest collapse.
+// Color Crash: a 7x7 grid of colored floor tiles across six colors; the
+// safe color is revealed first, then the rest collapse.
 import { BaseGame } from './base-game.js';
 
-export const COLOR_NAMES = ['Red', 'Blue', 'Yellow', 'Green'];
+export const COLOR_NAMES = ['Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Orange'];
 
 export class ColorCrash extends BaseGame {
   static id = 'color-crash';
@@ -10,16 +11,17 @@ export class ColorCrash extends BaseGame {
 
   constructor(ctx) {
     super(ctx);
-    this.N = 5;
+    this.N = 7;
     this.S = 3.6;
     this.colors = [];
   }
 
   init() {
     // Random tile colors, but every color must appear at least 3 times.
+    const count = COLOR_NAMES.length;
     do {
-      this.colors = Array.from({ length: this.N * this.N }, () => (Math.random() * 4) | 0);
-    } while ([0, 1, 2, 3].some((c) => this.colors.filter((x) => x === c).length < 3));
+      this.colors = Array.from({ length: this.N * this.N }, () => (Math.random() * count) | 0);
+    } while ([...Array(count).keys()].some((c) => this.colors.filter((x) => x === c).length < 3));
 
     this.phase = 'calm';
     this.pt = 1.2;
@@ -65,7 +67,7 @@ export class ColorCrash extends BaseGame {
     if (this.pt <= 0) {
       if (this.phase === 'calm') {
         this.phase = 'show';
-        this.safe = (Math.random() * 4) | 0;
+        this.safe = (Math.random() * COLOR_NAMES.length) | 0;
         this.pt = Math.max(1.2, 2.3 - this.round * 0.15);
       } else if (this.phase === 'show') {
         this.phase = 'crash';

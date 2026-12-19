@@ -4,6 +4,10 @@ import { BaseGame } from './base-game.js';
 export class BombTag extends BaseGame {
   static id = 'bomb-tag';
   static duration = 80;
+  // Pass-through players: the generic bump separation keeps players at
+  // least 1.8 units apart, which is wider than the 1.35-unit hug radius,
+  // so the bomb could never be handed over. Hugging needs real contact.
+  static bump = false;
 
   constructor(ctx) {
     super(ctx);

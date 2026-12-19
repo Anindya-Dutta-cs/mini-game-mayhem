@@ -149,6 +149,25 @@ async function main() {
     assert(snapWithG.players.length === 2, 'both players in snapshot');
     assert(snapWithG.players.every((p) => Number.isFinite(p.x) && Number.isFinite(p.z)), 'finite positions');
 
+    // 5.5 a brief mid-game disconnect: bob drops and auto-reconnects with
+    // the same socket id via connection state recovery - seat, score and
+    // position survive (see test/reconnect.js for the dedicated coverage).
+    const bobIdBefore = b.socket.id;
+    const bobBackInGame = new Promise((resolve) => {
+      const handler = (snap) => {
+        if (b.socket.connected && snap.players.some((p) => p.id === b.socket.id)) {
+          b.socket.off('world:snapshot', handler);
+          resolve(true);
+        }
+      };
+      b.socket.on('world:snapshot', handler);
+    });
+    b.socket.io.engine.close();
+    assert(await waitFor(() => b.socket.connected, 12000), 'bob reconnects after the mid-game blip');
+    assert(b.socket.recovered === true, 'session recovered');
+    assert(b.socket.id === bobIdBefore, 'socket id preserved across the blip');
+    assert(await Promise.race([bobBackInGame, wait(10000).then(() => false)]), 'bob still in the game after recovery');
+
     // 6. rounds roll through the playlist to the final standings
     assert(await waitFor(() => a.got('game:over'), 180000, 200), 'game:over (final standings) received');
     assert(a.got('round:end'), 'round:end received');

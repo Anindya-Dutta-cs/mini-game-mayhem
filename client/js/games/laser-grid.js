@@ -32,7 +32,16 @@ export function build(scene, meta) {
 function ensureBeam(scene, axis, half) {
   const m = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xff1744, emissiveIntensity: 1.4, roughness: 0.4 })
+    new THREE.MeshStandardMaterial({
+      color: 0xff1744,
+      emissive: 0xff1744,
+      emissiveIntensity: 1.2,
+      roughness: 0.4,
+      // Translucent so players can read the arena through the beams.
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    })
   );
   m.userData.axis = axis;
   m.userData.half = half;

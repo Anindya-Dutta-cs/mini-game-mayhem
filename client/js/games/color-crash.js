@@ -1,8 +1,8 @@
 // Color Crash: colored tiles; the safe color blinks during the reveal phase.
 import * as THREE from 'three';
 
-const HEX = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x51cf66];
-const NAMES = ['Red', 'Blue', 'Yellow', 'Green'];
+const HEX = [0xff6b6b, 0x4dabf7, 0xffd43b, 0x51cf66, 0x9775fa, 0xff922b];
+const NAMES = ['Red', 'Blue', 'Yellow', 'Green', 'Purple', 'Orange'];
 
 let tiles = [];
 let metaNames = NAMES;
@@ -16,9 +16,9 @@ export function reset() {
 
 export function build(scene, meta) {
   reset();
-  const n = (meta && meta.n) || 5;
+  const n = (meta && meta.n) || 7;
   const s = (meta && meta.s) || 3.6;
-  if (meta && Array.isArray(meta.names) && meta.names.length === 4) metaNames = meta.names;
+  if (meta && Array.isArray(meta.names) && meta.names.length) metaNames = meta.names;
 
   const base = new THREE.Mesh(
     new THREE.BoxGeometry(n * s + 1, 0.4, n * s + 1),

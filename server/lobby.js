@@ -56,6 +56,7 @@ export class Lobby {
       // gameplay flags (server-authoritative)
       spec: spectate,     // spectator: joined mid-series, waits for the next round
       alive: !spectate,
+      connected: true,    // false while a brief disconnect is being waited out
       st: '',             // transient visual state: ''|'ghost'|'frozen'|'bomb'|'dash'|'throw'|'finish'
       hp: 1,
       vy: 0,
@@ -106,6 +107,7 @@ export class Lobby {
         colorIndex: p.colorIndex,
         score: p.score,
         spec: p.spec,
+        conn: p.connected !== false, // false: seat held during a brief disconnect
       })),
     };
   }
@@ -141,10 +143,18 @@ export class LobbyManager {
   }
 
   leave(socket) {
-    const lobby = this.getBySocket(socket);
+    const res = this.leaveById(socket.id);
+    if (res) socket.leave(res.lobby.id);
+    return res;
+  }
+
+  // Removal core shared by leave(), kicks and the drop-grace expiry, so
+  // host transfer and empty-lobby cleanup behave identically everywhere.
+  // Safe to call for a player who is already gone (returns null).
+  leaveById(id) {
+    const lobby = this.getByPlayerId(id);
     if (!lobby) return null;
-    lobby.removePlayer(socket.id);
-    socket.leave(lobby.id);
+    lobby.removePlayer(id);
     if (lobby.players.size === 0) {
       this.lobbies.delete(lobby.id);
       return { lobby, deleted: true };
@@ -153,16 +163,42 @@ export class LobbyManager {
     return { lobby, deleted: false };
   }
 
+  getBySocket(socket) {
+    return this.getByPlayerId(socket.id);
+  }
+
+  // Brief-disconnect support: a dropped player keeps their seat (score,
+  // color, position, host crown) while the connection state recovery window
+  // runs. Their avatar simply stands still.
+  markDisconnected(id) {
+    const lobby = this.getByPlayerId(id);
+    if (!lobby) return null;
+    const p = lobby.players.get(id);
+    if (p) {
+      p.connected = false;
+      p.input = { mx: 0, mz: 0, j: false }; // stop the avatar where it stands
+    }
+    return lobby;
+  }
+
+  markReconnected(id) {
+    const lobby = this.getByPlayerId(id);
+    if (!lobby) return null;
+    const p = lobby.players.get(id);
+    if (p) p.connected = true;
+    return lobby;
+  }
+
+  getByPlayerId(id) {
+    for (const lobby of this.lobbies.values()) {
+      if (lobby.players.has(id)) return lobby;
+    }
+    return null;
+  }
+
   listPublic() {
     return [...this.lobbies.values()]
       .filter((l) => l.isPublic)
       .map((l) => ({ id: l.id, name: l.name, playerCount: l.players.size, maxPlayers: MAX_PLAYERS, state: l.state }));
-  }
-
-  getBySocket(socket) {
-    for (const lobby of this.lobbies.values()) {
-      if (lobby.players.has(socket.id)) return lobby;
-    }
-    return null;
   }
 }

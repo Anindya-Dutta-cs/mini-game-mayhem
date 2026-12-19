@@ -13,6 +13,13 @@ import { GAMES } from './mini-games/index.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT, 10) || 3000;
 
+// Brief-disconnect tolerance: a client that drops (Wi-Fi blip, tab sleep)
+// gets a grace window to restore its session via Socket.IO connection
+// state recovery - same socket id, same seat, replayed missed packets.
+// Only once the window has passed is the player actually removed.
+const RECONNECT_WINDOW_MS = parseInt(process.env.MGM_RECONNECT_MS, 10) || 20000;
+const DROP_GRACE_MS = RECONNECT_WINDOW_MS + 2000; // slightly outlive the recovery window
+
 const app = express();
 const httpServer = createServer(app);
 
@@ -20,6 +27,12 @@ const httpServer = createServer(app);
 // Lock `origin` down before running anything public-facing.
 const io = new Server(httpServer, {
   cors: { origin: '*', methods: ['GET', 'POST'] },
+  connectionStateRecovery: {
+    // How long a dropped client's session (socket id + rooms + missed
+    // packets) is kept so a quick reconnect can restore it.
+    maxDisconnectionDuration: RECONNECT_WINDOW_MS,
+    skipMiddlewares: true,
+  },
 });
 
 app.use(express.static(path.join(__dirname, '..', 'client')));
@@ -27,8 +40,34 @@ app.use(express.static(path.join(__dirname, '..', 'client')));
 const lobbyManager = new LobbyManager();
 const roundManager = new RoundManager(io);
 
-// Shared leave path for voluntary leave, kick and disconnect.
+// Pending drop timers: playerId -> timeout that fires once the grace
+// period for a brief disconnect runs out.
+const dropTimers = new Map();
+
+function cancelDrop(playerId) {
+  const t = dropTimers.get(playerId);
+  if (t) {
+    clearTimeout(t);
+    dropTimers.delete(playerId);
+  }
+}
+
+// Real removal after the drop grace: the same semantics as depart(), minus
+// the parts that need a live socket (the client is long gone by now).
+function finalizeDrop(playerId) {
+  const res = lobbyManager.leaveById(playerId);
+  if (!res) return;
+  if (res.deleted) {
+    roundManager.cancel(res.lobby.id);
+    return;
+  }
+  io.to(res.lobby.id).emit('lobby:state', res.lobby.serialize());
+  roundManager.onPlayerLeft(res.lobby, playerId);
+}
+
+// Shared leave path for voluntary leave, kick and a deliberate disconnect.
 function depart(socket, kicked = false) {
+  cancelDrop(socket.id);
   const lobby = lobbyManager.getBySocket(socket);
   if (!lobby) return;
   lobbyManager.leave(socket); // removes player, transfers host, deletes empty lobby
@@ -43,6 +82,23 @@ function depart(socket, kicked = false) {
 
 io.on('connection', (socket) => {
   socket.emit('registry', { games: GAMES });
+
+  if (socket.recovered) {
+    // Same socket id as before the drop: connection state recovery worked,
+    // so the player's seat was never given up. Welcome them back.
+    const lobby = lobbyManager.markReconnected(socket.id);
+    if (lobby) {
+      cancelDrop(socket.id);
+      io.to(lobby.id).emit('lobby:state', lobby.serialize());
+    } else {
+      // The seat was lost while offline (kicked, or the lobby emptied
+      // out). Do not keep the restored room membership around.
+      for (const room of socket.rooms) {
+        if (room !== socket.id) socket.leave(room);
+      }
+      socket.emit('lobby:dropped');
+    }
+  }
 
   socket.on('lobby:list', (payload = {}, cb) => {
     if (typeof cb === 'function') cb({ ok: true, lobbies: lobbyManager.listPublic() });
@@ -82,7 +138,23 @@ io.on('connection', (socket) => {
   });
 
   socket.on('lobby:leave', () => depart(socket));
-  socket.on('disconnect', () => depart(socket));
+  socket.on('disconnect', (reason) => {
+    // A client-side socket.disconnect() is deliberate - no recovery attempt
+    // will follow, so the player can be removed right away.
+    if (reason === 'client namespace disconnect') return depart(socket);
+    // Brief disconnect: hold the seat for the recovery window instead of
+    // removing the player. The drop timer completes the departure if the
+    // client never comes back.
+    const lobby = lobbyManager.markDisconnected(socket.id);
+    if (!lobby) return;
+    io.to(lobby.id).emit('lobby:state', lobby.serialize());
+    cancelDrop(socket.id); // defensive: never two timers for one seat
+    const t = setTimeout(() => {
+      dropTimers.delete(socket.id);
+      finalizeDrop(socket.id);
+    }, DROP_GRACE_MS);
+    dropTimers.set(socket.id, t);
+  });
 
   socket.on('lobby:kick', (data = {}) => {
     const lobby = lobbyManager.getBySocket(socket);
@@ -93,6 +165,7 @@ io.on('connection', (socket) => {
     if (target) {
       depart(target, true);
     } else {
+      cancelDrop(targetId); // offline kick: no point waiting out the grace
       lobby.removePlayer(targetId);
       if (lobby.players.size === 0) {
         lobbyManager.lobbies.delete(lobby.id);

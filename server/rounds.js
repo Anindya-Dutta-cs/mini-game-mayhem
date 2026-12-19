@@ -134,6 +134,7 @@ export class RoundManager {
       sc: p.score,
       al: p.alive,
       sp: p.spec,
+      dc: p.connected === false, // brief disconnect: seat held, avatar frozen
       st: p.st,
       hp: p.hp,
       spd: p.speed,

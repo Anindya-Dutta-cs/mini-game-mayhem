@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALETTE } from './shared.js';
 import { buildEnvironment, applyGameVisuals, clearEnvironment } from './games/index.js';
+import { loadCharacter } from './character/CharacterLoader.js';
+import { CharacterController } from './character/CharacterController.js';
 
 const HUB_RADIUS = 20;
 const JUMP_SPEED = 7.5;
@@ -60,6 +62,25 @@ export class GameScene {
     this.onGameState = null; // (g) => {} set by main.js
     this.onAnnounce = null;  // (text) => {} set by main.js
     this.inputFrozen = true; // frozen during countdown / spectating / dead
+
+    // Custom GLB character: the GLB is loaded once per page; every player
+    // (local and remote) gets an independent clone. Until the model is
+    // ready (or if it fails) the old capsule is used as a placeholder.
+    this.characterAssets = null;
+    this._fallbackWarned = false;
+    loadCharacter()
+      .then((assets) => {
+        if (!this.running) return;
+        this.characterAssets = assets;
+        console.info(
+          `[character] custom model ready — clips: ${assets.animationNames.join(', ') || 'none'}` +
+          (assets.jumpNeutralised ? ' (jump root motion pinned in place)' : '')
+        );
+        this._upgradePlayersToCharacter();
+      })
+      .catch((err) => {
+        console.error('[character] custom model failed to load — keeping the capsule placeholder:', err);
+      });
 
     this._aimVec = { x: 0, z: 1 };
     this._aimFresh = false; // true once the mouse has aimed at least once
@@ -263,13 +284,26 @@ export class GameScene {
   _createPlayer(id, name, colorIndex, isLocal) {
     const color = PALETTE[colorIndex % PALETTE.length];
     const group = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.42, 0.85, 6, 16),
-      new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.55 })
-    );
-    body.position.y = 0.86;
-    body.castShadow = true;
-    group.add(body);
+    let body = null;
+    let char = null;
+    if (this.characterAssets) {
+      // Custom GLB character, tinted in this player's palette colour.
+      char = new CharacterController(this.characterAssets, { tint: new THREE.Color(color) });
+      group.add(char.root);
+    } else {
+      // Placeholder capsule until the GLB finishes loading.
+      if (!this._fallbackWarned) {
+        this._fallbackWarned = true;
+        console.warn('[character] capsule placeholder in use until the custom model loads');
+      }
+      body = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.42, 0.85, 6, 16),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.55 })
+      );
+      body.position.y = 0.86;
+      body.castShadow = true;
+      group.add(body);
+    }
     const tag = makeNameTag(name, color);
     group.add(tag);
     if (isLocal) {
@@ -285,6 +319,7 @@ export class GameScene {
     const p = {
       group,
       body,
+      char,
       tag,
       target: new THREE.Vector3(0, 0, 0),
       tYaw: 0,
@@ -296,15 +331,51 @@ export class GameScene {
       st: '',
       baseColor: new THREE.Color(color),
       ghostT: -1,
+      // Animation inputs (movement is derived, not part of the protocol):
+      animMoving: false,
+      animAirborne: false,
+      prevTarget: null,
+      lastSnapY: null,
+      dc: false,
     };
     this.players.set(id, p);
     return p;
   }
 
+  // Swap placeholder capsules for the custom character once the GLB has
+  // loaded (covers players that joined before it finished downloading).
+  _upgradePlayersToCharacter() {
+    for (const p of this.players.values()) {
+      if (p.char) continue;
+      p.char = new CharacterController(this.characterAssets, { tint: p.baseColor });
+      p.group.add(p.char.root);
+      if (p.body) {
+        p.group.remove(p.body);
+        p.body.geometry.dispose();
+        p.body.material.dispose();
+        p.body = null;
+      }
+      this._applyTintForStatus(p);
+      if (p.st === 'frozen' || p.st === 'ghost') p.char.setPaused(true);
+    }
+  }
+
+  // Tint helper working for both the GLB character and the fallback capsule.
+  _setPlayerTint(p, color) {
+    if (p.char) p.char.setTint(color);
+    else if (p.body) p.body.material.color.copy(color);
+  }
+
+  _applyTintForStatus(p) {
+    if (p.st === 'frozen') this._setPlayerTint(p, 0x9fd8ff);
+    else if (p.st === 'finish') this._setPlayerTint(p, 0xffd54a);
+    else this._setPlayerTint(p, p.baseColor);
+  }
+
   _refreshLook(p, name, colorIndex) {
     if (p.name === name && p.colorIndex === colorIndex) return;
     p.baseColor = new THREE.Color(PALETTE[colorIndex % PALETTE.length]);
-    p.body.material.color.copy(p.baseColor);
+    this._applyTintForStatus(p);
     if (p.name !== name) {
       p.group.remove(p.tag);
       p.tag = makeNameTag(name, PALETTE[colorIndex % PALETTE.length]);
@@ -338,11 +409,24 @@ export class GameScene {
       else this._refreshLook(p, raw.n, raw.c);
       p.target.set(raw.x, raw.y, raw.z);
       p.tYaw = raw.r;
+      // Animation inputs, derived from snapshot deltas (20 Hz): a moved
+      // target means the remote player is moving; a changed height means
+      // they are airborne (jump / fall).
+      p.animMoving = p.prevTarget ? p.target.distanceToSquared(p.prevTarget) > 0.0004 : false;
+      p.animAirborne = p.lastSnapY != null && Math.abs(raw.y - p.lastSnapY) > 0.01;
+      if (p.prevTarget) p.prevTarget.copy(p.target);
+      else p.prevTarget = p.target.clone();
+      p.lastSnapY = raw.y;
+      p.dc = !!raw.dc;
       this._applyStatus(p, raw);
     }
     for (const [id, p] of [...this.players]) {
       if (!seen.has(id)) {
         this.scene.remove(p.group);
+        if (p.char) {
+          p.char.dispose(); // frees only this player's skeleton + material clones
+          p.char = null;
+        }
         this.players.delete(id);
       }
     }
@@ -364,9 +448,16 @@ export class GameScene {
       // A dash (sumo) is an instant server-side lunge; snap to it instead
       // of letting the soft sync smear the movement into a mushy nudge.
       if (st === 'dash' && raw.id === this.localId) this.hardSnap = true;
-      if (st === 'frozen') p.body.material.color.set(0x9fd8ff);
-      else if (st === 'finish') p.body.material.color.set(0xffd54a);
-      else p.body.material.color.copy(p.baseColor);
+      // Status reactions on the custom character: frozen players freeze
+      // mid-pose, ghosts hold their last pose while tumbling, everyone
+      // else keeps animating.
+      if (st === 'frozen') {
+        this._setPlayerTint(p, 0x9fd8ff);
+        if (p.char) p.char.setPaused(true);
+      } else {
+        this._applyTintForStatus(p);
+        if (p.char) p.char.setPaused(st === 'ghost');
+      }
     }
     p.group.visible = !raw.sp && (raw.al || st === 'frozen' || st === 'ghost' || st === 'finish');
   }
@@ -456,6 +547,23 @@ export class GameScene {
       p.group.rotation.y = lerpAngle(p.group.rotation.y, p.tYaw, 1 - Math.exp(-12 * dt));
     }
 
+    // Custom character animation states: idle when stationary, run while
+    // moving, jump while airborne, dance for maze finishers. Every player
+    // has an independent mixer, so animations never interfere.
+    for (const [id, p] of this.players) {
+      if (!p.char || !p.group.visible) continue; // spectating / eliminated
+      if (p.ghostT >= 0 || p.dc) continue;         // tumbling / brief disconnect
+      let state;
+      if (p.st === 'finish') {
+        state = 'dance';
+      } else {
+        const airborne = (id === this.localId) ? !p.onGround : p.animAirborne;
+        state = airborne ? 'jump' : (p.animMoving ? 'run' : 'idle');
+      }
+      p.char.setAnimState(state);
+      p.char.update(dt);
+    }
+
     if (me) {
       this.controls.target.lerp(_tmpV.copy(me.group.position).setY(1.1), 1 - Math.exp(-10 * dt));
     }
@@ -490,6 +598,7 @@ export class GameScene {
 
     const canMove = !this.inputFrozen;
     const mv = this._moveVector() || { mx: 0, mz: 0 };
+    me.animMoving = canMove && (mv.mx !== 0 || mv.mz !== 0);
     if (canMove && (mv.mx !== 0 || mv.mz !== 0)) {
       const speed = (this._serverPos && this._serverPos.spd) || 6.5;
       me.group.position.x += mv.mx * speed * dt;
@@ -550,6 +659,9 @@ export class GameScene {
   dispose() {
     this.running = false;
     clearInterval(this._sendInterval);
+    for (const p of this.players.values()) {
+      if (p.char) p.char.dispose();
+    }
     window.removeEventListener('resize', this._resize);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);

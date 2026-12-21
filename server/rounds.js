@@ -239,7 +239,7 @@ export class RoundManager {
     session.roundIndex = index;
     const def = session.playlist[index];
     const G = gameClass(def.id);
-    const game = new G({ lobby, players: participants });
+    const game = new G({ lobby, players: participants, io: this.io });
     game.init();
     session.game = game;
 

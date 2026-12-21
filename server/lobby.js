@@ -57,7 +57,7 @@ export class Lobby {
       spec: spectate,     // spectator: joined mid-series, waits for the next round
       alive: !spectate,
       connected: true,    // false while a brief disconnect is being waited out
-      st: '',             // transient visual state: ''|'ghost'|'frozen'|'bomb'|'dash'|'throw'|'finish'
+      st: '',             // transient visual state: ''|'ghost'|'frozen'|'bomb'|'push'|'throw'|'finish'
       hp: 1,
       vy: 0,
       onGround: true,

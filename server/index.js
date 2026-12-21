@@ -192,7 +192,7 @@ io.on('connection', (socket) => {
     if (!text) return;
     const p = lobby.players.get(socket.id);
     if (!p) return;
-    io.to(lobby.id).emit('chat:message', { name: p.name, colorIndex: p.colorIndex, text, ts: Date.now() });
+    io.to(lobby.id).emit('chat:message', { name: p.name, colorIndex: p.colorIndex, text: p.text, ts: Date.now() });
   });
 
   // Server-authoritative movement: the client sends input vectors,
@@ -215,7 +215,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Game actions (sumo dash, snowball throw) - aimed with the mouse.
+  // Game actions (sumo push, snowball throw) - aimed with the mouse.
   socket.on('game:action', (data = {}) => {
     const lobby = lobbyManager.getBySocket(socket);
     if (!lobby) return;

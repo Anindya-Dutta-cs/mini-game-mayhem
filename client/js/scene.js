@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALETTE } from './shared.js';
 import { buildEnvironment, applyGameVisuals, clearEnvironment } from './games/index.js';
+import { spawnPushFx } from './games/sumo-arena.js';
 import { loadCharacter } from './character/CharacterLoader.js';
 import { CharacterController } from './character/CharacterController.js';
+import { Sfx } from './sfx.js';
 
 const HUB_RADIUS = 20;
 const JUMP_SPEED = 7.5;
@@ -72,9 +74,13 @@ export class GameScene {
       .then((assets) => {
         if (!this.running) return;
         this.characterAssets = assets;
+        const pinned = Object.entries(assets.rootMotionNeutralised || {})
+          .filter(([, v]) => v)
+          .map(([k]) => k)
+          .join(', ');
         console.info(
           `[character] custom model ready — clips: ${assets.animationNames.join(', ') || 'none'}` +
-          (assets.jumpNeutralised ? ' (jump root motion pinned in place)' : '')
+          (pinned ? ` (${pinned} root motion pinned in place)` : '')
         );
         this._upgradePlayersToCharacter();
       })
@@ -85,6 +91,8 @@ export class GameScene {
     this._aimVec = { x: 0, z: 1 };
     this._aimFresh = false; // true once the mouse has aimed at least once
     this._jumpQueued = false;
+    this._localStun = 0;   // seconds of input loss while being knocked back
+    this._pushClipWarned = false;
     this._serverPos = null;  // { x, y, z, yaw, spd, alive } for the local player
     this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this._ray = new THREE.Raycaster();
@@ -131,7 +139,8 @@ export class GameScene {
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'Space') this._jumpQueued = true;
-      if (e.code === 'KeyF') this.fireAction();
+      // Ignore auto-repeat so holding F down cannot spam the action.
+      if (e.code === 'KeyF' && !e.repeat) this.fireAction();
     };
     this._onKeyUp = (e) => this.keys.delete(e.code);
     window.addEventListener('keydown', this._onKeyDown);
@@ -445,9 +454,10 @@ export class GameScene {
         p.group.rotation.x = 0;
         p.group.position.y = 0;
       }
-      // A dash (sumo) is an instant server-side lunge; snap to it instead
-      // of letting the soft sync smear the movement into a mushy nudge.
-      if (st === 'dash' && raw.id === this.localId) this.hardSnap = true;
+      // A dash (sumo) is an instant server-side lunge; a push starts with
+      // the attacker turning toward the push direction. Snap the local
+      // player onto it instead of letting the soft sync smear the turn.
+      if ((st === 'dash' || st === 'push') && raw.id === this.localId) this.hardSnap = true;
       // Status reactions on the custom character: frozen players freeze
       // mid-pose, ghosts hold their last pose while tumbling, everyone
       // else keeps animating.
@@ -490,6 +500,26 @@ export class GameScene {
       // keyboard-only player would shoot/dash toward an arbitrary default.
       const aim = this._aimFresh ? { x: this._aimVec.x, z: this._aimVec.z } : null;
       this.onAction(aim ? { aim } : {});
+    }
+  }
+
+  // Server-broadcast sumo push impact: { a, d: [dx, dz], hits: [{ id, x, z }] }.
+  // Drives impact particles, the thump sound and - for a local victim -
+  // snapping onto the server's flight path instead of fighting it.
+  pushImpact(data) {
+    if (!data || typeof data !== 'object') return;
+    const hits = Array.isArray(data.hits) ? data.hits : [];
+    if (this.envId === 'sumo-arena') {
+      const d = Array.isArray(data.d) ? data.d : [0, 0];
+      for (const h of hits) {
+        if (!h || !Number.isFinite(h.x) || !Number.isFinite(h.z)) continue;
+        spawnPushFx(this, h.x, h.z, d[0] || 0, d[1] || 0);
+      }
+    }
+    if (hits.length) Sfx.push();
+    if (this.localId && hits.some((h) => h && h.id === this.localId)) {
+      this.hardSnap = true; // snap onto the knockback flight path
+      this._localStun = 0.45; // stop predicting inputs while being shoved
     }
   }
 
@@ -548,19 +578,23 @@ export class GameScene {
     }
 
     // Custom character animation states: idle when stationary, run while
-    // moving, jump while airborne, dance for maze finishers. Every player
-    // has an independent mixer, so animations never interfere.
+    // moving, jump while airborne, push while shoving, dance for maze
+    // finishers. Every player has an independent mixer, so animations never
+    // interfere.
     for (const [id, p] of this.players) {
       if (!p.char || !p.group.visible) continue; // spectating / eliminated
       if (p.ghostT >= 0 || p.dc) continue;         // tumbling / brief disconnect
       let state;
       if (p.st === 'finish') {
         state = 'dance';
+      } else if (p.st === 'push') {
+        state = 'push';
       } else {
         const airborne = (id === this.localId) ? !p.onGround : p.animAirborne;
         state = airborne ? 'jump' : (p.animMoving ? 'run' : 'idle');
       }
-      p.char.setAnimState(state);
+      const ok = p.char.setAnimState(state);
+      if (state === 'push' && !ok) this._warnPushClipOnce();
       p.char.update(dt);
     }
 
@@ -585,6 +619,15 @@ export class GameScene {
     this.renderer.render(this.scene, this.camera);
   }
 
+  _warnPushClipOnce() {
+    if (this._pushClipWarned) return;
+    this._pushClipWarned = true;
+    console.warn(
+      '[character] the model has no "push" clip — the push animation is ' +
+      'unavailable (no other clip is substituted); the shove still works.'
+    );
+  }
+
   _updateLocal(me, dt) {
     // Predict our own movement, then softly reconcile to the server.
     if (me.ghostT >= 0) {
@@ -596,9 +639,12 @@ export class GameScene {
       return;
     }
 
-    const canMove = !this.inputFrozen;
+    const canMove = !this.inputFrozen && this._localStun <= 0;
+    if (this._localStun > 0) this._localStun -= dt;
     const mv = this._moveVector() || { mx: 0, mz: 0 };
-    me.animMoving = canMove && (mv.mx !== 0 || mv.mz !== 0);
+    // While being knocked back the local player still visibly moves, so
+    // keep the run animation - it is only the input prediction that stops.
+    me.animMoving = this._localStun > 0 || (canMove && (mv.mx !== 0 || mv.mz !== 0));
     if (canMove && (mv.mx !== 0 || mv.mz !== 0)) {
       const speed = (this._serverPos && this._serverPos.spd) || 6.5;
       me.group.position.x += mv.mx * speed * dt;

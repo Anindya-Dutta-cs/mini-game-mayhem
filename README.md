@@ -122,7 +122,7 @@ scripts/check.js        Repo-wide syntax check
    - `update(dt)`: per-frame game logic (eliminations, entities, timers)
    - `onAction(p, {aim})`: a player's click/F action
    - `onPlayerLeft(id)`: a player disconnected mid-round
-   - `isOver()`: when this round should end
+   - `isOver()`: when this round ends
    - `getResults()`: return `[{id, detail}]` sorted by placement
    - `serializeStatic()`: one-shot static data (sent with `game:state`)
    - `state()`: per-frame dynamic data (sent as `world:snapshot.g`)

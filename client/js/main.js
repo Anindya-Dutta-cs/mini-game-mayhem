@@ -166,7 +166,7 @@ $('#btn-leave').addEventListener('click', () => {
 $('#btn-start').addEventListener('click', async () => {
   Sfx.click();
   const res = await emitAck('lobby:start', {});
-  if (!res.ok) hud.showToast(res.error, 'error');
+  if (!res.ok) return hud.showToast(res.error, 'error');
 });
 
 $('#player-grid').addEventListener('click', (e) => {
@@ -307,6 +307,12 @@ socket.on('game:state', (g) => {
 });
 
 socket.on('game:countdown', (d) => hud.showCountdown(d.t));
+
+// Sumo push impact (server-broadcast): particles + thump for everyone,
+// plus the knockback snap for a local victim.
+socket.on('game:push', (d) => {
+  if (app.scene) app.scene.pushImpact(d);
+});
 
 socket.on('game:begin', (d) => {
   hud.hideCountdown();

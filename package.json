@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server/index.js",
     "check": "node scripts/check.js",
-    "test": "node scripts/check.js && node test/simulate.js && node test/reconnect.js && node test/smoke.js"
+    "test": "node scripts/check.js && node test/simulate.js && node test/reconnect.js && node test/push-verification.js && node test/sumo-push-integration.js && node test/smoke.js"
   },
   "engines": {
     "node": ">=16"

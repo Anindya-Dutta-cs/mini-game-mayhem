@@ -166,7 +166,7 @@ $('#btn-leave').addEventListener('click', () => {
 $('#btn-start').addEventListener('click', async () => {
   Sfx.click();
   const res = await emitAck('lobby:start', {});
-  if (!res.ok) return hud.showToast(res.error, 'error');
+  if (!res.ok) hud.showToast(res.error, 'error');
 });
 
 $('#player-grid').addEventListener('click', (e) => {

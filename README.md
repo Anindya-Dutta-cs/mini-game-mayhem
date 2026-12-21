@@ -43,14 +43,14 @@ Then set the visibility of port **3000** to Public in the Ports panel, and share
 | W A S D / Arrow keys | Move |
 | Space | Jump |
 | Mouse move | Aim (Snowball Splat) |
-| Left click / F | Game action (sumo dash, throw snowball) |
+| Left click / F | Game action (sumo push, throw snowball) |
 | Mouse drag / scroll | Orbit camera / zoom |
 
 ## Built-in Mini Games
 
 | Game | How it plays |
 | --- | --- |
-| Sumo Arena | Ram opponents off the platform; click to dash |
+| Sumo Arena | Shove rivals off the platform: F / click to push (knocks back anyone in front of you) |
 | Floor is Lava | Floor tiles turn to lava at random; be the last one standing |
 | Bomb Tag | Hug others to pass the bomb away; the holder at the end is out |
 | Coin Rush | Grab coins against the clock; gold coins count triple |
@@ -104,13 +104,14 @@ scripts/check.js        Repo-wide syntax check
 | C→S | `lobby:start` / `lobby:kick` | Host starts the session / removes a player |
 | C→S | `lottery:spin` | The current player spins the wheel |
 | C→S | `player:input` `{mx, mz, j, aim}` | Move vector / jump / aim (50ms heartbeat) |
-| C→S | `game:action` `{aim}` | Game action (dash / throw snowball) |
+| C→S | `game:action` `{aim}` | Game action (sumo push / throw snowball) — validated server-side |
 | C→S | `chat:send` `{text}` | Lobby chat |
 | S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state |
 | S→C | `lottery:turn` / `lottery:result` / `lottery:complete` | Wheel flow |
 | S→C | `game:state` `{game, meta, ...}` | Round start (includes one-shot static data `meta`) |
 | S→C | `game:countdown` `{t}` / `game:begin` `{endsAt}` | 3-2-1 countdown / go |
 | S→C | `world:snapshot` `{players, g}` | 20Hz snapshot (players + dynamic game state) |
+| S→C | `game:push` `{a, d, hits}` | Sumo push impact: attacker id, direction, victims hit (server-authoritative) |
 | S→C | `round:end` / `game:over` / `chat:message` | Round results / final standings / chat |
 
 ## Adding a New Mini Game
@@ -121,7 +122,7 @@ scripts/check.js        Repo-wide syntax check
    - `update(dt)`: per-frame game logic (eliminations, entities, timers)
    - `onAction(p, {aim})`: a player's click/F action
    - `onPlayerLeft(id)`: a player disconnected mid-round
-   - `isOver()`: when this round ends
+   - `isOver()`: when this round should end
    - `getResults()`: return `[{id, detail}]` sorted by placement
    - `serializeStatic()`: one-shot static data (sent with `game:state`)
    - `state()`: per-frame dynamic data (sent as `world:snapshot.g`)

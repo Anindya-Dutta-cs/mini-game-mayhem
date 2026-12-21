@@ -23,9 +23,11 @@ export class BaseGame {
   static bump = true;  // players softly push each other apart
   static movement = 'standard';
 
-  constructor({ lobby, players }) {
+  constructor({ lobby, players, io }) {
     this.lobby = lobby;
     this.players = players;
+    this.io = io; // Socket.IO server (optional): lets a game broadcast
+    // lobby-wide one-shot events (e.g. sumo's game:push impact feedback).
     // MGM_TIME_SCALE shrinks every duration (0.12 => great for CI and demos).
     const scale = parseFloat(process.env.MGM_TIME_SCALE || '1') || 1;
     this.timeLeft = (this.constructor.duration || 60) * scale;

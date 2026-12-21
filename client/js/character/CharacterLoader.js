@@ -1,7 +1,7 @@
 // CharacterLoader: loads the custom GLB character exactly once per page,
 // normalises it for the game world (height fit, grounded, shadow flags)
 // and maps the embedded animation clips onto the roles the game needs
-// (idle / run / walk / jump / dance / death).
+// (idle / run / walk / jump / push / dance / death).
 //
 // Clip names are never assumed - they are detected from the GLB itself.
 // Mixamo exports commonly prefix clips with "Armature|" (e.g.
@@ -51,11 +51,19 @@ function prepareAssets(gltf) {
   const animationNames = (gltf.animations || []).map((c) => c.name);
   const clips = indexClips(gltf.animations || []);
 
-  // The Mixamo "Jump" clip travels ~1.8 m forward through the hips bone
-  // (root motion). Movement in this game is server-authoritative, so that
-  // drift would make the mesh slide away from its networked position.
-  // Neutralise the horizontal hips translation, keep the vertical bounce.
-  const jumpNeutralised = clips.jump ? neutraliseRootDrift(clips.jump, source) : false;
+  // The Mixamo "Jump" and "Push" clips travel forward through the hips
+  // bone (root motion). Movement in this game is server-authoritative, so
+  // that drift would make the mesh slide away from its networked position.
+  // Neutralise the horizontal hips translation, keep the vertical bounce
+  // (jump) / weight shift (push) - rebased onto the idle clip's root height,
+  // because this export authors the Push clip with its hips ~137 raw units
+  // (~1.5 world units) above every other clip, which would make the
+  // character float in mid-air while pushing.
+  const idleRootY = rootHeightY(clips.idle, source);
+  const rootMotionNeutralised = {
+    jump: clips.jump ? neutraliseRootDrift(clips.jump, source, idleRootY) : false,
+    push: clips.push ? neutraliseRootDrift(clips.push, source, idleRootY) : false,
+  };
 
   // Fit the model to the environment height, then sink it so its lowest
   // point sits exactly on y=0 (the ground plane every game stands on).
@@ -76,9 +84,9 @@ function prepareAssets(gltf) {
 
   return {
     source,                 // pre-scaled + grounded template; cloned per player
-    clips,                  // { idle, run, walk, jump, dance, death } (null when absent)
+    clips,                  // { idle, run, walk, jump, push, dance, death } (null when absent)
     animationNames,         // every clip name found in the GLB, for reporting
-    jumpNeutralised,
+    rootMotionNeutralised,   // which roles had their drift pinned / rebased
     height: CHARACTER_HEIGHT,
   };
 }
@@ -130,28 +138,49 @@ function indexClips(list) {
     run: pick('run', 'running', 'jog', 'jogging'),
     walk: pick('walk', 'walking'),
     jump: pick('jump', 'jumping'),
+    push: pick('push', 'pushing', 'shove'),
     dance: pick('dance', 'dancing'),
     death: pick('death', 'die', 'dying'),
   };
 }
 
-// Rewrites the root (hips) position track of `clip` so the X/Z channels
-// stay at their first-frame value while Y keeps animating. Returns true
-// when a track was found and rewritten.
-function neutraliseRootDrift(clip, source) {
+// First-frame Y of the hips bone in the idle clip - the ground-level root
+// height every other clip should be rebased onto. null when unavailable.
+function rootHeightY(clip, source) {
+  if (!clip) return null;
+  const hips = hipsBone(source);
+  if (!hips) return null;
+  const track = clip.tracks.find((t) => t.name === `${hips}.position`);
+  if (!track) return null;
+  return track.values[1];
+}
+
+function hipsBone(source) {
   let hipsName = null;
   source.traverse((o) => {
     if (!hipsName && o.isBone && o.name.toLowerCase().includes('hips')) hipsName = o.name;
   });
+  return hipsName;
+}
+
+// Rewrites the root (hips) position track of `clip` so the X/Z channels
+// stay at their first-frame value (horizontal drift pinned) while Y keeps
+// animating relative to the clip's first frame, anchored at `baseY` (the
+// idle root height) when provided. Returns true when a track was found
+// and rewritten.
+function neutraliseRootDrift(clip, source, baseY = null) {
+  const hipsName = hipsBone(source);
   if (!hipsName) return false;
   const track = clip.tracks.find((t) => t.name === `${hipsName}.position`);
   if (!track) return false;
   const v = track.values;
   const fx = v[0];
+  const fy = v[1];
   const fz = v[2];
   for (let i = 0; i < track.times.length; i++) {
     v[i * 3 + 0] = fx; // X pinned
     v[i * 3 + 2] = fz; // Z pinned
+    if (baseY != null) v[i * 3 + 1] = baseY + (v[i * 3 + 1] - fy); // Y rebased
   }
   return true;
 }

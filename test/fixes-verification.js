@@ -4,7 +4,7 @@ import { FloorIsLava } from '../server/mini-games/floor-is-lava.js';
 import { BombTag } from '../server/mini-games/bomb-tag.js';
 import { LaserGrid } from '../server/mini-games/laser-grid.js';
 import { ColorCrash, COLOR_NAMES } from '../server/mini-games/color-crash.js';
-import { SumoArena } from '../server/mini-games/sumo-arena.js';
+import { SumoArena, PUSH } from '../server/mini-games/sumo-arena.js';
 import { SnowballSplat } from '../server/mini-games/snowball-splat.js';
 import { step } from '../server/physics.js';
 
@@ -128,21 +128,36 @@ function players(n, game) {
 }
 
 // ---------------------------------------------------------------- 4. actions
-// Sumo dash must follow the mouse aim; snowball must not spawn inside cover.
+// Sumo push must aim along the mouse direction and knock the victim back
+// (after the windup); snowball must not spawn inside cover.
 {
-  const roster = players(2);
+  const roster = players(3);
   const game = new SumoArena({ lobby: { players: new Map() }, players: roster });
   game.init();
   const p = roster[0];
   p.vx = 0; p.vz = 0; p.yaw = Math.PI; // facing -z
-  game.onAction(p, { aim: { x: 1, z: 0 } }); // click due +x
-  assert(p.vx > 10 && Math.abs(p.vz) < 1, 'sumo: dash follows the mouse aim (+x)');
-  assert(Math.abs(p.yaw - Math.PI / 2) < 0.01, 'sumo: player faces the dash direction');
-  // No aim provided -> dash toward facing direction (keyboard F player).
+  game.onAction(p, { aim: { x: 1, z: 0 } }); // push toward +x
+  assert(Math.abs(p.yaw - Math.PI / 2) < 0.01, 'sumo: player faces the push direction');
+  assert(p.st === 'push', 'sumo: push status set (drives the animation)');
+  // Victim in front, in range; bystander out of range along the same line.
+  const victim = roster[1];
+  victim.x = p.x + 1.5; victim.z = p.z; victim.vx = 0; victim.vz = 0;
+  const far = roster[2];
+  far.x = p.x + 5; far.z = p.z;
+  // Run the windup down (0.8 s) without ticking the cooldown clock.
+  for (let t = 0; t < 20; t++) game.update(DT);
+  assert(victim.vx >= PUSH.strength * 0.85, 'sumo: victim knocked back along the push (+x)');
+  assert(p.vx === 0 && p.vz === 0, 'sumo: attacker is not affected by their own push');
+  assert(far.vx === 0, 'sumo: out-of-range player untouched');
+  // Cooldown blocks an immediate second push.
+  game.onAction(p, { aim: { x: 1, z: 0 } });
+  assert(game.pending.length === 0, 'sumo: cooldown blocks a second push');
+  // No aim provided -> push toward facing direction (keyboard F player).
   const q = roster[1];
-  q.vx = 0; q.vz = 0; q.yaw = 0; // facing +z
+  q.yaw = 0; // facing +z
+  q.pushCd = 0;
   game.onAction(q, {});
-  assert(q.vz > 10 && Math.abs(q.vx) < 1, 'sumo: without aim, dash follows facing (+z)');
+  assert(game.pending.length === 1, 'sumo: without aim the push queues along the facing');
 
   const roster2 = players(1);
   const snow = new SnowballSplat({ lobby: { players: new Map() }, players: roster2 });

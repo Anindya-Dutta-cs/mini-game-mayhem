@@ -36,6 +36,7 @@ export const Sfx = {
   beep(high) { tone(high ? 1150 : 850, 0.06, 0.12, 'square'); },
   countdown(last) { tone(last ? 990 : 660, 0.12, 0.16, 'triangle'); },
   hit() { tone(220, 0.15, 0.18, 'sawtooth'); },
+  push() { tone(150, 0.16, 0.2, 'sawtooth'); tone(95, 0.24, 0.16, 'sine', 0.02); },
   eliminated() { tone(320, 0.2, 0.16, 'sawtooth'); tone(160, 0.3, 0.14, 'sawtooth', 0.12); },
   roundEnd() { tone(523, 0.12, 0.14, 'triangle'); tone(659, 0.12, 0.14, 'triangle', 0.12); tone(784, 0.25, 0.15, 'triangle', 0.24); },
   win() {

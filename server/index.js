@@ -215,7 +215,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Game actions (sumo dash, snowball throw) - aimed with the mouse.
+  // Game actions (sumo push, snowball throw) - aimed with the mouse.
   socket.on('game:action', (data = {}) => {
     const lobby = lobbyManager.getBySocket(socket);
     if (!lobby) return;

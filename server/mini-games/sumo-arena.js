@@ -1,5 +1,21 @@
-// Sumo Arena: a circular ring; knock opponents off it. Click/press F to dash.
+// Sumo Arena: a circular ring; knock opponents off it. Click/press F to push.
 import { BaseGame } from './base-game.js';
+
+// Push gameplay tuning (world units / seconds). The clip embedded in
+// client/assets/models/stick_man_for_mixamo.glb is 1.3 s long; its arms
+// connect at ~0.8 s in (verified frame-by-frame), so the shove lands on
+// the animation, not at the keypress. Keep `windup`/`anim` in sync with
+// the clip when the model is ever replaced.
+export const PUSH = {
+  range: 2.5,    // attacker->victim distance for a hit
+  coneDeg: 100,  // full cone width in front of the attacker
+  strength: 9,   // knockback impulse (units/s)
+  cooldown: 1.5,  // minimum time between pushes
+  windup: 0.8,   // F press -> impact (matches the clip's arm contact)
+  anim: 1.3,     // push clip duration; p.st = 'push' while it plays
+  stun: 0.35,   // victim input suspension while flying
+  stunDamp: 2.2,  // natural velocity decay during the stun
+};
 
 export class SumoArena extends BaseGame {
   static id = 'sumo-arena';
@@ -10,14 +26,18 @@ export class SumoArena extends BaseGame {
   constructor(ctx) {
     super(ctx);
     this.R = 9; // platform radius
+    this.pending = []; // pushes mid-windup: [{ id, t, dx, dz }]
+    this.cosCone = Math.cos(((PUSH.coneDeg / 2) * Math.PI) / 180);
   }
 
   init() {
     this.spawnRing(5.5);
+    this.pending = [];
     for (const p of this.players) {
       p.vx = 0;
       p.vz = 0;
-      p.dashCd = 0;
+      p.pushCd = 0;
+      p.stun = 0;
       p.stT = 0;
     }
   }
@@ -26,21 +46,31 @@ export class SumoArena extends BaseGame {
     for (const p of this.players) {
       if (p.stT > 0) {
         p.stT -= dt;
-        if (p.stT <= 0 && p.st === 'dash') p.st = '';
+        if (p.stT <= 0 && p.st === 'push') p.st = '';
       }
       if (!p.alive) continue;
-      if (p.dashCd > 0) p.dashCd -= dt;
+      if (p.pushCd > 0) p.pushCd -= dt;
 
-      const len = Math.hypot(p.input.mx, p.input.mz);
-      let tx = 0;
-      let tz = 0;
-      if (len > 0.01) {
-        tx = (p.input.mx / len) * 4.6;
-        tz = (p.input.mz / len) * 4.6;
+      if (p.stun > 0) {
+        // Knockback flight: input steering is suspended and the velocity
+        // decays naturally, so the shove reads as one smooth slide instead
+        // of being instantly cancelled by the victim's movement input.
+        p.stun -= dt;
+        const damp = Math.exp(-PUSH.stunDamp * dt);
+        p.vx *= damp;
+        p.vz *= damp;
+      } else {
+        const len = Math.hypot(p.input.mx, p.input.mz);
+        let tx = 0;
+        let tz = 0;
+        if (len > 0.01) {
+          tx = (p.input.mx / len) * 4.6;
+          tz = (p.input.mz / len) * 4.6;
+        }
+        const k = Math.min(1, dt * 7);
+        p.vx += (tx - p.vx) * k;
+        p.vz += (tz - p.vz) * k;
       }
-      const k = Math.min(1, dt * 7);
-      p.vx += (tx - p.vx) * k;
-      p.vz += (tz - p.vz) * k;
       p.x += p.vx * dt;
       p.z += p.vz * dt;
       p.moving = Math.hypot(p.vx, p.vz) > 0.6;
@@ -85,11 +115,9 @@ export class SumoArena extends BaseGame {
   }
 
   onAction(p, data) {
-    if (!p.alive || p.dashCd > 0) return;
-    p.dashCd = 2.2;
-    p.st = 'dash';
-    p.stT = 0.35;
-    // Dash toward the mouse aim when the client provides one (click/F with
+    if (!p.alive || p.pushCd > 0) return;
+    p.pushCd = PUSH.cooldown;
+    // Push toward the mouse aim when the client provides one (click/F with
     // a used mouse), otherwise toward the direction the player faces.
     let dx = Math.sin(p.yaw);
     let dz = Math.cos(p.yaw);
@@ -99,11 +127,64 @@ export class SumoArena extends BaseGame {
       if (l > 0.001) {
         dx = a.x / l;
         dz = a.z / l;
-        p.yaw = Math.atan2(dx, dz); // face where you lunge
       }
     }
-    p.vx += dx * 13;
-    p.vz += dz * 13;
+    p.yaw = Math.atan2(dx, dz); // face where you push
+    p.st = 'push'; // snapshots carry this to every client -> push animation
+    p.stT = PUSH.anim;
+    // The shove lands when the clip's lunge connects, so the knockback
+    // visibly matches the animation.
+    this.pending.push({ id: p.id, t: PUSH.windup, dx, dz });
+  }
+
+  update(dt) {
+    this.timeLeft -= dt;
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const w = this.pending[i];
+      w.t -= dt;
+      if (w.t > 0) continue;
+      this.pending.splice(i, 1);
+      this.resolvePush(w);
+    }
+  }
+
+  // Server-side hit detection + knockback. The client's `aim` only picks
+  // the direction; targets, range and cone are all computed here, so
+  // client-supplied target ids or knockback values are never trusted.
+  resolvePush({ id, dx, dz }) {
+    const p = this.players.find((q) => q.id === id);
+    if (!p || !p.alive) return; // attacker eliminated mid-windup
+    const hits = [];
+    for (const q of this.players) {
+      if (q === p || !q.alive) continue;
+      const ox = q.x - p.x;
+      const oz = q.z - p.z;
+      const dist = Math.hypot(ox, oz);
+      if (dist > PUSH.range) continue; // too far away
+      // Inside the cone in front of the attacker? (co-located always hits)
+      if (dist > 1e-4 && (ox * dx + oz * dz) / dist < this.cosCone) continue;
+      q.vx += dx * PUSH.strength;
+      q.vz += dz * PUSH.strength;
+      q.stun = PUSH.stun;
+      hits.push({ id: q.id, x: +q.x.toFixed(2), z: +q.z.toFixed(2) });
+    }
+    // One broadcast so every client sees the same impact at the same
+    // moment: attacker id, push direction and the victims it connected
+    // with (for particles / sound / the victim's own snap onto the
+    // server's flight path).
+    if (this.io) {
+      this.io.to(this.lobby.id).emit('game:push', {
+        a: p.id,
+        d: [+dx.toFixed(3), +dz.toFixed(3)],
+        hits,
+      });
+    }
+  }
+
+  onPlayerLeft(id) {
+    // A departing attacker's windup dies with them.
+    this.pending = this.pending.filter((w) => w.id !== id);
+    super.onPlayerLeft(id);
   }
 
   isOver() {

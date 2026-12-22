@@ -2,9 +2,9 @@
 // RacingHUD - the Formula-style race overlay (DOM).
 //
 // Top: lap counter, race timer, live position.
-// Right: live standings. Bottom: speed (km/h), cosmetic gear + RPM bar,
-// drift and boost indicators. Centre flashes for countdown, checkpoints,
-// laps and the finish; a full-screen leaderboard at the end; an F3 debug
+// Right: live standings. Bottom: speed (km/h), cosmetic gear + RPM bar and
+// the drift indicator. Centre flashes for countdown, checkpoints, laps,
+// crashes and the finish; a full-screen leaderboard at the end; an F3 debug
 // panel with live vehicle dynamics telemetry.
 //
 // Client-only module (DOM).
@@ -36,7 +36,6 @@ export class RacingHUD {
       <div class="rh-bottom">
         <div class="rh-left">
           <div class="rh-drift" id="rh-drift">DRIFT</div>
-          <div class="rh-boost" id="rh-boost">BOOST</div>
         </div>
         <div class="rh-speed">
           <div class="rh-gearbox"><span class="rh-gear" id="rh-gear">N</span>
@@ -57,7 +56,6 @@ export class RacingHUD {
     this.$best = this.$('#rh-best');
     this.$last = this.$('#rh-last');
     this.$drift = this.$('#rh-drift');
-    this.$boost = this.$('#rh-boost');
     this.$speed = this.$('#rh-speed');
     this.$gear = this.$('#rh-gear');
     this.$rpm = this.$('#rh-rpm');
@@ -76,7 +74,6 @@ export class RacingHUD {
     this.$gear.textContent = String(d.gear);
     this.$rpm.style.width = `${Math.round(d.rpm * 100)}%`;
     this.$drift.classList.toggle('on', !!d.drifting);
-    this.$boost.classList.toggle('on', !!d.boosting);
     if (d.lap != null) this.$lap.textContent = String(d.lap);
   }
 
@@ -164,7 +161,7 @@ export class RacingHUD {
       `slip aF ${tel.alphaF.toFixed(3)}  aR ${tel.alphaR.toFixed(3)} rad`,
       `grip use F ${tel.gripUseF.toFixed(2)}  R ${tel.gripUseR.toFixed(2)}  mu ${tel.mu.toFixed(2)} ${tel.surface || ''}`,
       `downforce ${tel.downforce.toFixed(0)} N  drag ${tel.drag.toFixed(0)} N`,
-      `driftGrip ${st.driftGrip.toFixed(2)}  boost ${st.boostTime.toFixed(1)}s  ${st.onGround ? 'ground' : 'AIRBORNE'}`,
+      `driftGrip ${st.driftGrip.toFixed(2)}  crash ${st.crashT.toFixed(1)}s  ${st.onGround ? 'ground' : 'AIRBORNE'}`,
       `s ${p.s.toFixed(0)} m  lateral ${p.lateral.toFixed(1)} m  curv ${p.curv.toFixed(3)}`,
       `lapDist ${st.lapDist.toFixed(0)} m  substeps ${extra?.substeps ?? 0}  sim ${PHYSICS_HZ} Hz`,
     ];

@@ -13,7 +13,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { getTrack } from './TrackManager.js';
-import { buildTrack, animateTrack } from './TrackGenerator.js';
+import { buildTrack } from './TrackGenerator.js';
 import { buildCar, updateVisual } from './FormulaCar.js';
 import { RacingCamera } from './RacingCamera.js';
 import { VehicleController } from './VehicleController.js';
@@ -100,10 +100,8 @@ export class RacingGame {
     this.camera = new RacingCamera(this.scene.camera);
     const camAnchor = mySlot || { x: 0, y: 0, z: 0 };
     this.camera.reset(camAnchor);
-    this.clockT = 0;
     this.lastG = null;
-    this._boostWas = false;
-    this._driftWas = false;
+    this._crashWas = 0;
   }
 
   isSpectating() {
@@ -115,14 +113,13 @@ export class RacingGame {
 
   apply(g, dt) {
     if (!this.active) return;
-    this.clockT += dt;
-    if (g) this.lastG = g;
 
     const me = this.controller;
 
     if (me) {
       me.frame(dt, this.scene.keys);
       const rs = me.renderState();
+      const st = rs.state;
       const p = this.scene.players.get(this.scene.localId);
       if (p) {
         p.group.position.x = rs.x;
@@ -130,13 +127,18 @@ export class RacingGame {
         p.group.rotation.y = -rs.yaw;
         updateVisual(p.car, {
           ...rs,
-          vx: rs.state.vx,
-          steer: rs.state.steer,
-          vyUp: rs.state.vyUp,
-          onGround: rs.state.onGround,
-          boostTime: rs.state.boostTime,
-          lastImpact: rs.state.lastImpact,
-          tel: rs.state.tel,
+          vx: st.vx,
+          steer: st.steer,
+          vyUp: st.vyUp,
+          onGround: st.onGround,
+          crashT: st.crashT,
+          crashDur: st.crashDur,
+          wobT: st.wobT,
+          wobDur: st.wobDur,
+          wobAmp: st.wobAmp,
+          wobPhase: st.wobPhase,
+          lastImpact: st.lastImpact,
+          tel: st.tel,
           brakeGlow: me.display().brakeGlow,
         }, dt);
       }
@@ -158,19 +160,26 @@ export class RacingGame {
             }
           }
         }
-        // engine + boost feedback
+        // engine + wall feedback
         Sfx.engineUpdate(d.rpm * 0.6 + Math.min(0.4, d.kmh / 420), d.drifting);
-        if (d.boosting && !this._boostWas) Sfx.boost();
-        this._boostWas = d.boosting;
-        this._driftWas = d.drifting;
+        if (st.wallPulse > 0) {
+          Sfx.wallHit(st.wallPulse);
+          this.camera.shake(Math.min(0.55, 0.08 + st.wallPulse * 0.045));
+          st.wallPulse = 0; // consumed (set by the wall adapter)
+        }
+        if (st.crashT > 0 && this._crashWas <= 0) {
+          Sfx.crash();
+          this.camera.shake(1.1);
+          this.hud.flash('CRASHED', 900);
+        }
+        this._crashWas = st.crashT;
       }
 
       // camera
-      const st = rs.state;
       if (this.running) {
         this.camera.chase(dt, {
           x: rs.x, y: rs.y, z: rs.z, yaw: rs.yaw,
-          speed: st.vx, boost: st.boostTime > 0, airborne: !st.onGround, vyUp: st.vyUp,
+          speed: st.vx, airborne: !st.onGround, vyUp: st.vyUp,
         });
       } else {
         this.camera.orbit(dt, { x: rs.x, y: rs.y, z: rs.z });
@@ -196,7 +205,6 @@ export class RacingGame {
           vx: speed * Math.sign(c.vx || 0),
           steer: 0,
           onGround: !c.ai,
-          boostTime: c.bo ? 1 : 0,
           lastImpact: 0,
           tel: { ay: 0, ax: 0 },
           y: null,
@@ -204,7 +212,6 @@ export class RacingGame {
       }
     }
 
-    animateTrack(this.parts, this.clockT);
     if (me) this.hud.debug(me.state, me.state.tel, this.math, { substeps: me.substeps });
   }
 

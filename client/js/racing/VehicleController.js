@@ -38,7 +38,12 @@ export class VehicleController {
     const drift = keys.has('Space');
 
     // Opposite keys cancel out (no unstable multi-press behaviour).
-    const steerTarget = (left && !right) ? 1 : (right && !left) ? -1 : 0;
+    // Steer sign: positive steer turns the sim CCW (physics body frame is
+    // x fwd / y left), but the renderer places the car with rotation.y =
+    // -yaw, so a positive-steer nose swing (toward +Z) reads as a turn to
+    // the car's VISUAL RIGHT in three.js (Y up). Hence A/ArrowLeft must
+    // command steer = -1 and D/ArrowRight +1 to match the keys on screen.
+    const steerTarget = (left && !right) ? -1 : (right && !left) ? 1 : 0;
 
     // Progressive throttle: ramping up slightly slower than it falls.
     const thTarget = up ? 1 : 0;

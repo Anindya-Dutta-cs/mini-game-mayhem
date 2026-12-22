@@ -314,6 +314,12 @@ socket.on('game:push', (d) => {
   if (app.scene) app.scene.pushImpact(d);
 });
 
+// Bomb Tag explosion (server-broadcast): blast visuals, boom sound, camera
+// shake, plus the knockback snap for local players caught in the radius.
+socket.on('game:boom', (d) => {
+  if (app.scene) app.scene.bombBoom(d);
+});
+
 socket.on('game:begin', (d) => {
   hud.hideCountdown();
   hud.onBegin(d);

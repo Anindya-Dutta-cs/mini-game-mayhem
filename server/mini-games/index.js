@@ -5,19 +5,15 @@ import { SumoArena } from './sumo-arena.js';
 import { FloorIsLava } from './floor-is-lava.js';
 import { BombTag } from './bomb-tag.js';
 import { CoinRush } from './coin-rush.js';
-import { LaserGrid } from './laser-grid.js';
-import { ColorCrash } from './color-crash.js';
 import { MazeDash } from './maze-dash.js';
 import { SnowballSplat } from './snowball-splat.js';
 import { FreeRoam } from './base-game.js';
 
 export const GAMES = [
   { id: 'sumo-arena',     name: 'Sumo Arena',     color: '#ff6b6b', weight: 2, tagline: 'Ram rivals off the platform — F / click to push' },
-  { id: 'floor-is-lava',  name: 'Floor is Lava',  color: '#ff922b', weight: 2, tagline: 'Floor tiles turn to lava at random — be the last one standing' },
-  { id: 'bomb-tag',       name: 'Bomb Tag',       color: '#fa5252', weight: 2, tagline: 'Hug teammates to pass the bomb along — just do not be holding it last' },
+  { id: 'floor-is-lava',  name: 'Floor is Lava',  color: '#ff922b', weight: 2, tagline: 'Survive 3 floods of an 8x8 grid — 80% of the tiles turn to lava' },
+  { id: 'bomb-tag',       name: 'Bomb Tag',       color: '#fa5252', weight: 2, tagline: '3 rounds — hug to pass the bomb; the holder is blown up when it explodes' },
   { id: 'coin-rush',      name: 'Coin Rush',      color: '#ffd43b', weight: 3, tagline: 'Grab coins against the clock — gold coins count triple' },
-  { id: 'laser-grid',     name: 'Laser Grid',     color: '#4dabf7', weight: 2, tagline: 'Dodge laser walls that sweep ever faster' },
-  { id: 'color-crash',    name: 'Color Crash',    color: '#51cf66', weight: 2, tagline: 'Only tiles of the safe color can be stood on' },
   { id: 'maze-dash',      name: 'Maze Dash',      color: '#9775fa', weight: 2, tagline: 'Race through the maze to the finish beacon' },
   { id: 'snowball-splat', name: 'Snowball Splat', color: '#38d9a9', weight: 2, tagline: 'Aim with the mouse! Three hits and you are frozen' },
 ];
@@ -27,8 +23,6 @@ const ACTIVE_GAMES = {
   'floor-is-lava': FloorIsLava,
   'bomb-tag': BombTag,
   'coin-rush': CoinRush,
-  'laser-grid': LaserGrid,
-  'color-crash': ColorCrash,
   'maze-dash': MazeDash,
   'snowball-splat': SnowballSplat,
 };

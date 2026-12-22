@@ -1,4 +1,6 @@
-// Floor is Lava: a 6x6 grid of tiles; warnings blink orange and lava glows red.
+// Floor is Lava: an 8x8 grid (size from server meta) where 80% of the
+// tiles flood with lava each round; warnings blink orange and lava glows
+// red. Round changes are announced via scene.onAnnounce.
 import * as THREE from 'three';
 
 const SAFE = 0x51cf66;
@@ -6,14 +8,16 @@ const WARN = 0xffa94d;
 const LAVA = 0xff4500;
 
 let tiles = [];
+let lastRd = 0;
 
 export function reset() {
   tiles = [];
+  lastRd = 0;
 }
 
 export function build(scene, meta) {
   reset();
-  const n = (meta && meta.n) || 6;
+  const n = (meta && meta.n) || 8;
   const s = (meta && meta.s) || 3;
 
   const base = new THREE.Mesh(
@@ -39,6 +43,10 @@ export function build(scene, meta) {
 let clockT = 0;
 export function apply(scene, g, dt) {
   clockT += dt;
+  if (g && g.rd && g.rd !== lastRd) {
+    if (lastRd > 0 && scene.onAnnounce) scene.onAnnounce(`Round ${g.rd} of ${g.tr || 3}`);
+    lastRd = g.rd;
+  }
   if (!g || !g.tiles) return;
   for (let i = 0; i < tiles.length; i++) {
     const m = tiles[i];

@@ -1,7 +1,7 @@
 # Mini Game Mayhem
 
 A 3D multiplayer browser party game platform built with **Three.js + Node.js + Socket.IO**.
-Create a lobby with friends, spin the wheel to draw your game lineup, and battle it out across 8 plug-and-play 3D mini games!
+Create a lobby with friends, spin the wheel to draw your game lineup, and battle it out across 6 plug-and-play 3D mini games!
 
 ## Features
 
@@ -10,7 +10,7 @@ Create a lobby with friends, spin the wheel to draw your game lineup, and battle
 - A 3D hub scene to gather in (walk around, jump, chat); the host starts the session with one click
 - **Spin-wheel game picks**: the mini-game lineup is drawn by the wheel; with 4 or fewer players in the lobby each person spins **twice**, otherwise once
 - **Public lobbies** show up in the lobby browser; **private lobbies** are joinable only via a 6-character invite code
-- 8 built-in mini games, all implementing one unified interface — new games plug in with no extra wiring
+- 6 built-in mini games, all implementing one unified interface — new games plug in with no extra wiring
 - Points system: each game awards points by placement (5 / 3 / 2 / 1...), and the final standings crown a champion
 - The host can kick players; players who join mid-game auto-spectate (and auto-join next round); disconnects are cleaned up automatically
 - No build step: `npm install && npm start` and you are running
@@ -51,11 +51,9 @@ Then set the visibility of port **3000** to Public in the Ports panel, and share
 | Game | How it plays |
 | --- | --- |
 | Sumo Arena | Shove rivals off the platform: F / click to push (knocks back anyone in front of you) |
-| Floor is Lava | Floor tiles turn to lava at random; be the last one standing |
-| Bomb Tag | Hug others to pass the bomb away; the holder at the end is out |
+| Floor is Lava | 3 rounds on an 8x8 grid — 80% of the tiles flood with lava after a warning; be the last one standing |
+| Bomb Tag | 3 rounds — hug others to pass the bomb away; at zero it explodes, blowing up the holder and knocking back anyone nearby |
 | Coin Rush | Grab coins against the clock; gold coins count triple |
-| Laser Grid | Dodge laser walls that sweep ever faster |
-| Color Crash | Only tiles of the safe color can be stood on |
 | Maze Dash | A fresh random maze every round; race to the finish beacon |
 | Snowball Splat | Aim with the mouse and throw snowballs; three hits freezes you |
 
@@ -79,7 +77,7 @@ server/
     index.js            Game registry (the wheel's data source)
     base-game.js        The unified base class
     sumo-arena / floor-is-lava / bomb-tag / coin-rush
-    laser-grid / color-crash / maze-dash / snowball-splat
+    maze-dash / snowball-splat
 client/
   index.html            Page and UI overlays (English UI)
   css/style.css
@@ -90,7 +88,7 @@ client/
     hud.js room.js wheel.js sfx.js shared.js
     games/              Visual modules mirroring the server-side games
 test/
-  simulate.js           Headless end-to-end simulation of all 8 games (logic test)
+  simulate.js           Headless end-to-end simulation of all 6 games (logic test)
   smoke.js              Integration smoke test: real server + two bot clients
 scripts/check.js        Repo-wide syntax check
 ```
@@ -98,7 +96,7 @@ scripts/check.js        Repo-wide syntax check
 ## Protocol (Socket.IO Events)
 
 | Direction | Event | Description |
-| --- | --- | --- |
+| --- | --- |
 | C→S | `join` (implicit, registers on connect) | Server sends the `registry` game list |
 | C→S | `lobby:list` / `lobby:create` / `lobby:join` / `lobby:leave` | Lobby CRUD (results returned via ack) |
 | C→S | `lobby:start` / `lobby:kick` | Host starts the session / removes a player |
@@ -112,6 +110,7 @@ scripts/check.js        Repo-wide syntax check
 | S→C | `game:countdown` `{t}` / `game:begin` `{endsAt}` | 3-2-1 countdown / go |
 | S→C | `world:snapshot` `{players, g}` | 20Hz snapshot (players + dynamic game state) |
 | S→C | `game:push` `{a, d, hits}` | Sumo push impact: attacker id, direction, victims hit (server-authoritative) |
+| S→C | `game:boom` `{x, z, victim, rd, kn}` | Bomb Tag explosion: epicentre, victim, round, knocked-back ids (drives blast visuals + sound) |
 | S→C | `round:end` / `game:over` / `chat:message` | Round results / final standings / chat |
 
 ## Adding a New Mini Game
@@ -134,7 +133,7 @@ scripts/check.js        Repo-wide syntax check
 ## Tests
 
 ```bash
-npm test                # Syntax check + headless full-flow simulation of all 8 games + two-bot integration smoke test
+npm test                # Syntax check + headless simulation of all 6 games + regression suites + two-bot integration smoke test
 npm run check           # Syntax check only
 node test/simulate.js   # Game logic simulation only
 node test/smoke.js      # Integration smoke test only (auto-starts and stops a real server)

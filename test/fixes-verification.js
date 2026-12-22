@@ -1,9 +1,7 @@
-// Targeted regression checks for the six playtest fixes.
+// Targeted regression checks for the playtest fixes.
 // Run: node test/fixes-verification.js
 import { FloorIsLava } from '../server/mini-games/floor-is-lava.js';
 import { BombTag } from '../server/mini-games/bomb-tag.js';
-import { LaserGrid } from '../server/mini-games/laser-grid.js';
-import { ColorCrash, COLOR_NAMES } from '../server/mini-games/color-crash.js';
 import { SumoArena, PUSH } from '../server/mini-games/sumo-arena.js';
 import { SnowballSplat } from '../server/mini-games/snowball-splat.js';
 import { step } from '../server/physics.js';
@@ -54,23 +52,23 @@ function players(n, game) {
   game.update(DT);
   assert(!roster[0].alive, 'lava: landing on lava still eliminates');
   // Full crossing: jump from a safe tile over one lava row onto safety.
+  // 8x8 grid, tile size 3: row 2 (indices 16-23) spans z in [-6, -3].
   const roster2 = players(1);
   const g2 = new FloorIsLava({ lobby: { players: new Map() }, players: roster2 });
   g2.init();
   const p = roster2[0];
-  // Only row 2 (z in [-3, 0]) is lava; the rest of the floor is safe.
   g2.tiles.fill(0);
-  for (let i = 12; i < 18; i++) g2.tiles[i] = 2;
+  for (let i = 16; i < 24; i++) g2.tiles[i] = 2;
   g2.phase = 'lava';
   g2.pt = 1.0;
-  p.x = 0; p.z = -3.5; // safe row 1, right at the lava edge
+  p.x = 0; p.z = -6.5; // safe row 1, right at the lava edge
   p.input = { mx: 0, mz: 1, j: true }; // sprint +z and jump
   let crossed = false;
   for (let t = 0; t < 24; t++) { // 1.2s of flight+landing
     step(p, DT, g2.bounds);
     g2.update(DT);
     if (t > 1) p.input.j = false;
-    if (p.z > 0.3) { crossed = p.alive; break; } // reached the far side
+    if (p.z > -2.7) { crossed = p.alive; break; } // reached the far side
     if (!p.alive) break;
   }
   assert(crossed, 'lava: full jump across a lava row survives');
@@ -80,10 +78,10 @@ function players(n, game) {
   g3.init();
   const p3 = roster3[0];
   g3.tiles.fill(0);
-  for (let i = 12; i < 18; i++) g3.tiles[i] = 2;
+  for (let i = 16; i < 24; i++) g3.tiles[i] = 2;
   g3.phase = 'lava';
   g3.pt = 1.0;
-  p3.x = 0; p3.z = -3.5;
+  p3.x = 0; p3.z = -6.5;
   p3.input = { mx: 0, mz: 1, j: false };
   for (let t = 0; t < 30 && p3.alive; t++) {
     step(p3, DT, g3.bounds);
@@ -109,21 +107,28 @@ function players(n, game) {
 }
 
 // ---------------------------------------------------------------- 3. bomb
-// Two players hugging within the pass radius must hand the bomb over.
+// Round 1 arms after the start delay, and two players hugging within the
+// pass radius must hand the bomb over.
 {
   const roster = players(2);
   const game = new BombTag({ lobby: { players: new Map() }, players: roster });
   game.init();
   assert(game.constructor.bump === false, 'bomb: bump separation disabled');
-  game.holder = roster[0];
-  roster[0].st = 'bomb';
-  game.grace = -1;
+  assert(game.phase === 'wait', 'bomb: starts in the wait phase');
+  let armed = false;
+  for (let t = 0; t < 200 && !armed; t++) {
+    game.update(DT);
+    armed = game.phase === 'live';
+  }
+  assert(armed, 'bomb: round 1 goes live after the start delay');
+  const holder = game.holder;
+  assert(holder && roster.includes(holder), 'bomb: a holder is picked');
+  const other = roster.find((p) => p !== holder);
+  other.x = holder.x + 1.2; // within the 1.35 hug radius
+  other.z = holder.z;
   game.holdCd = -1;
-  game.fuse = 3;
-  roster[1].x = roster[0].x + 1.2; // within the 1.35 hug radius
-  roster[1].z = roster[0].z;
   game.update(DT);
-  assert(game.holder === roster[1], 'bomb: hug within 1.35 passes the bomb');
+  assert(game.holder === other, 'bomb: hug within 1.35 passes the bomb');
   console.log('PASS bomb pass fix');
 }
 
@@ -179,53 +184,4 @@ function players(n, game) {
   console.log('PASS F/click action fixes (aim dash + visible throw)');
 }
 
-// ---------------------------------------------------------------- 5. laser
-// No elimination during the starting buffer, even standing on a beam line.
-{
-  const roster = players(2);
-  const game = new LaserGrid({ lobby: { players: new Map() }, players: roster });
-  game.init();
-  // Park a player exactly on a beam path for the first 3 seconds.
-  const pos0 = game.pos(game.beams[0]);
-  roster[0].x = game.beams[0].axis === 'z' ? pos0 : roster[0].x;
-  roster[0].z = game.beams[0].axis === 'x' ? pos0 : roster[0].z;
-  for (let t = 0; t < 56; t++) game.update(DT); // 2.8s < 3.0s buffer
-  assert(roster[0].alive, 'laser: no kills during the 3s starting buffer');
-  // And the beams still kill after the buffer (pin a player under a beam).
-  const b = game.beams[0];
-  roster[1].x = b.axis === 'z' ? game.pos(b) : roster[1].x;
-  roster[1].z = b.axis === 'x' ? game.pos(b) : roster[1].z;
-  let died = false;
-  for (let t = 0; t < 120; t++) {
-    roster[1].x = b.axis === 'z' ? game.pos(b) : roster[1].x; // stay on the line
-    roster[1].z = b.axis === 'x' ? game.pos(b) : roster[1].z;
-    game.update(DT);
-    if (!roster[1].alive) { died = true; break; }
-  }
-  assert(died, 'laser: beams are lethal after the buffer');
-  console.log('PASS laser buffer fix');
-}
-
-// ---------------------------------------------------------------- 6. color
-// Six colors, 7x7 grid, every color present, safe color in range.
-{
-  const roster = players(2);
-  const game = new ColorCrash({ lobby: { players: new Map() }, players: roster });
-  game.init();
-  assert(game.N === 7 && game.colors.length === 49, 'color: 7x7 = 49 tiles');
-  assert(COLOR_NAMES.length === 6, 'color: six colors');
-  for (let c = 0; c < 6; c++) {
-    assert(game.colors.filter((x) => x === c).length >= 3, `color: color ${c} present >= 3 times`);
-  }
-  for (let i = 0; i < 50; i++) {
-    game.safe = null;
-    game.phase = 'calm'; game.pt = -1;
-    game.update(DT);
-    assert(game.safe >= 0 && game.safe <= 5, 'color: safe color within six-color range');
-  }
-  const meta = game.serializeStatic();
-  assert(meta.n === 7 && meta.names.length === 6, 'color: static meta matches');
-  console.log('PASS color crash expansion (6 colors, 7x7 grid)');
-}
-
-console.log('\nAll six playtest fixes verified.');
+console.log('\nAll four playtest fixes verified.');

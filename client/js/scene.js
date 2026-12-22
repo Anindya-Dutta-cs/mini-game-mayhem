@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALETTE } from './shared.js';
 import { buildEnvironment, applyGameVisuals, clearEnvironment } from './games/index.js';
 import { spawnPushFx } from './games/sumo-arena.js';
+import { spawnBoomFx } from './games/bomb-tag.js';
 import { loadCharacter } from './character/CharacterLoader.js';
 import { CharacterController } from './character/CharacterController.js';
 import { Sfx } from './sfx.js';
@@ -92,6 +93,7 @@ export class GameScene {
     this._aimFresh = false; // true once the mouse has aimed at least once
     this._jumpQueued = false;
     this._localStun = 0;   // seconds of input loss while being knocked back
+    this._shake = 0;       // decaying camera shake (bomb blasts)
     this._pushClipWarned = false;
     this._serverPos = null;  // { x, y, z, yaw, spd, alive } for the local player
     this._plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -523,6 +525,28 @@ export class GameScene {
     }
   }
 
+  // Server-broadcast bomb explosion: { x, z, victim, rd, kn: [ids] }.
+  // Drives the explosion visual and boom sound for everyone, a camera
+  // shake scaled by proximity to the blast, and - for local players
+  // caught in the radius - snapping onto the server's knockback flight
+  // path instead of fighting it with local prediction.
+  bombBoom(data) {
+    if (!data || typeof data !== 'object') return;
+    if (this.envId === 'bomb-tag' && Number.isFinite(data.x) && Number.isFinite(data.z)) {
+      spawnBoomFx(this, data.x, data.z);
+    }
+    Sfx.boom();
+    const d = Math.hypot(
+      this.controls.target.x - (Number.isFinite(data.x) ? data.x : 0),
+      this.controls.target.z - (Number.isFinite(data.z) ? data.z : 0)
+    );
+    this._shake = Math.max(this._shake, Math.max(0.2, 1 - d / 20));
+    if (this.localId && Array.isArray(data.kn) && data.kn.includes(this.localId)) {
+      this.hardSnap = true; // snap onto the blast knockback path
+      this._localStun = 0.45;
+    }
+  }
+
   _moveVector() {
     const me = this.localId ? this.players.get(this.localId) : null;
     if (!me) return null;
@@ -602,7 +626,7 @@ export class GameScene {
       this.controls.target.lerp(_tmpV.copy(me.group.position).setY(1.1), 1 - Math.exp(-10 * dt));
     }
 
-    // Per-game visuals run in every environment (coins spin, lasers glow...)
+    // Per-game visuals run in every environment (coins spin, bombs blink...)
     if (this.envId !== 'hub') {
       applyGameVisuals(this, this.envId, this.gameState, dt);
       if (this.gameState && this.onGameState) this.onGameState(this.gameState);
@@ -616,6 +640,18 @@ export class GameScene {
     }
 
     this.controls.update();
+
+    // Bomb-blast camera shake: a decaying random offset applied after
+    // controls.update() (OrbitControls recomputes the position every
+    // frame, so the offset never accumulates).
+    if (this._shake > 0.01) {
+      const s = this._shake * 0.35;
+      this.camera.position.x += (Math.random() - 0.5) * s;
+      this.camera.position.y += (Math.random() - 0.5) * s * 0.6;
+      this.camera.position.z += (Math.random() - 0.5) * s;
+      this._shake *= Math.exp(-5 * dt);
+    }
+
     this.renderer.render(this.scene, this.camera);
   }
 

@@ -9,6 +9,7 @@ import { spawnPushFx } from './games/sumo-arena.js';
 import { spawnBoomFx } from './games/bomb-tag.js';
 import { loadCharacter } from './character/CharacterLoader.js';
 import { CharacterController } from './character/CharacterController.js';
+import { buildCar, disposeCar } from './racing/FormulaCar.js';
 import { Sfx } from './sfx.js';
 
 const HUB_RADIUS = 20;
@@ -53,11 +54,17 @@ export class GameScene {
     this.onInput = onInput;
     this.onAction = onAction;
 
-    this.players = new Map(); // id -> { group, body, tag, target, tYaw, vy, onGround, name, colorIndex, isLocal, ghostT, baseColor, st }
+    this.players = new Map(); // id -> { group, body, tag, target, tYaw, vy, onGround, name, colorIndex, isLocal, ghostT, baseColor, st, car? }
     this.clouds = [];
     this.localId = null;
     this.hardSnap = true;
     this.keys = new Set();
+    // Racing mode: players are rendered as Formula cars and the racing
+    // module owns the local car + camera.
+    this.playerMode = 'avatar'; // 'avatar' | 'car'
+    this.customCamera = false;
+    this.appLobby = null;       // latest lobby state (spectate detection)
+    this.raceEmit = null;       // (payload) => void, set by main.js
 
     // Environment state
     this.envId = 'hub';
@@ -275,8 +282,62 @@ export class GameScene {
     clearEnvironment(this);
     this.envId = envId || 'hub';
     this.gameState = null;
+    const racing = this.envId === 'grand-prix';
+    this.customCamera = racing; // the racing camera drives the camera
+    this.controls.enabled = !racing; // no orbit drags while racing
+    const wantMode = racing ? 'car' : 'avatar';
+    if (wantMode !== this.playerMode) {
+      // Swap every player between characters and Formula cars.
+      this.playerMode = wantMode;
+      this._rebuildPlayers();
+    }
     this.hubGroup.visible = this.envId === 'hub';
     if (this.envId !== 'hub') buildEnvironment(this, this.envId, meta || {});
+  }
+
+  // Rebuild all player entries in the new playerMode, preserving transforms.
+  _rebuildPlayers() {
+    for (const [id, p] of [...this.players]) {
+      const keep = { name: p.name, colorIndex: p.colorIndex, isLocal: p.isLocal, target: p.target.clone(), tYaw: p.tYaw };
+      this._disposePlayer(p);
+      this.players.delete(id);
+      const np = this._createPlayer(id, keep.name, keep.colorIndex, keep.isLocal);
+      np.target.copy(keep.target);
+      np.tYaw = keep.tYaw;
+      np.group.position.copy(keep.target);
+    }
+    this.hardSnap = true;
+  }
+
+  // Shared teardown of one player entry (character or car).
+  _disposePlayer(p) {
+    this.scene.remove(p.group);
+    if (p.char) {
+      p.char.dispose();
+      p.char = null;
+    }
+    if (p.car) {
+      disposeCar(p.car);
+      p.car = null;
+    }
+    if (p.body) {
+      p.body.geometry.dispose();
+      p.body.material.dispose();
+      p.body = null;
+    }
+  }
+
+  // Create (or refresh) a player entry; used by the racing grid so all cars
+  // exist before the first snapshot arrives.
+  ensurePlayer(id, name, colorIndex, isLocal) {
+    let p = this.players.get(id);
+    if (!p) {
+      p = this._createPlayer(id, name, colorIndex, isLocal);
+    } else {
+      this._refreshLook(p, name, colorIndex);
+    }
+    if (isLocal) this.localId = id;
+    return p;
   }
 
   /* ------------------------------------------------ players */
@@ -297,6 +358,49 @@ export class GameScene {
     const group = new THREE.Group();
     let body = null;
     let char = null;
+    if (this.playerMode === 'car') {
+      // Racing mode: a procedural Formula car (placeholder until a custom
+      // vehicle model is provided) that reacts to the physics visually.
+      const car = buildCar(color);
+      group.add(car.group);
+      const tag = makeNameTag(name, color);
+      tag.position.y = 2.35;
+      group.add(tag);
+      if (isLocal) {
+        const marker = new THREE.Mesh(
+          new THREE.ConeGeometry(0.14, 0.34, 8),
+          new THREE.MeshStandardMaterial({ color: 0xffd43b })
+        );
+        marker.position.y = 2.85;
+        marker.rotation.x = Math.PI;
+        group.add(marker);
+      }
+      this.scene.add(group);
+      const p = {
+        group,
+        body: null,
+        char: null,
+        car,
+        tag,
+        target: new THREE.Vector3(0, 0, 0),
+        tYaw: 0,
+        vy: 0,
+        onGround: true,
+        name,
+        colorIndex,
+        isLocal,
+        st: '',
+        baseColor: new THREE.Color(color),
+        ghostT: -1,
+        animMoving: false,
+        animAirborne: false,
+        prevTarget: null,
+        lastSnapY: null,
+        dc: false,
+      };
+      this.players.set(id, p);
+      return p;
+    }
     if (this.characterAssets) {
       // Custom GLB character, tinted in this player's palette colour.
       char = new CharacterController(this.characterAssets, { tint: new THREE.Color(color) });
@@ -433,11 +537,7 @@ export class GameScene {
     }
     for (const [id, p] of [...this.players]) {
       if (!seen.has(id)) {
-        this.scene.remove(p.group);
-        if (p.char) {
-          p.char.dispose(); // frees only this player's skeleton + material clones
-          p.char = null;
-        }
+        this._disposePlayer(p);
         this.players.delete(id);
       }
     }
@@ -585,7 +685,8 @@ export class GameScene {
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
     const me = this.localId ? this.players.get(this.localId) : null;
-    if (me) this._updateLocal(me, dt);
+    // In racing mode the Grand Prix module owns the local car physics.
+    if (me && this.playerMode !== 'car') this._updateLocal(me, dt);
 
     for (const [id, p] of this.players) {
       if (id === this.localId) continue;
@@ -606,7 +707,7 @@ export class GameScene {
     // finishers. Every player has an independent mixer, so animations never
     // interfere.
     for (const [id, p] of this.players) {
-      if (!p.char || !p.group.visible) continue; // spectating / eliminated
+      if (!p.char || !p.group.visible) continue; // cars / spectating / eliminated
       if (p.ghostT >= 0 || p.dc) continue;         // tumbling / brief disconnect
       let state;
       if (p.st === 'finish') {
@@ -622,7 +723,7 @@ export class GameScene {
       p.char.update(dt);
     }
 
-    if (me) {
+    if (me && !this.customCamera) {
       this.controls.target.lerp(_tmpV.copy(me.group.position).setY(1.1), 1 - Math.exp(-10 * dt));
     }
 
@@ -639,7 +740,7 @@ export class GameScene {
       void t;
     }
 
-    this.controls.update();
+    if (!this.customCamera) this.controls.update();
 
     // Bomb-blast camera shake: a decaying random offset applied after
     // controls.update() (OrbitControls recomputes the position every
@@ -743,6 +844,7 @@ export class GameScene {
     clearInterval(this._sendInterval);
     for (const p of this.players.values()) {
       if (p.char) p.char.dispose();
+      if (p.car) disposeCar(p.car);
     }
     window.removeEventListener('resize', this._resize);
     window.removeEventListener('keydown', this._onKeyDown);

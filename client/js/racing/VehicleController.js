@@ -34,7 +34,7 @@ export class VehicleController {
     const up = keys.has('KeyW') || keys.has('ArrowUp');
     const down = keys.has('KeyS') || keys.has('ArrowDown');
     const left = keys.has('KeyA') || keys.has('ArrowLeft');
-    right = keys.has('KeyD') || keys.has('ArrowRight');
+    const right = keys.has('KeyD') || keys.has('ArrowRight');
     const drift = keys.has('Space');
 
     // Opposite keys cancel out (no unstable multi-press behaviour).

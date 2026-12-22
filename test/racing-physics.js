@@ -4,9 +4,9 @@
 // Covers the driving model (scenarios from the racing spec):
 //   1  acceleration from a standstill        2  braking at high speed
 //   3  reversing                            4  steering at low speed
-//   5  steering at high speed (understeer)  6  normal cornering load
+//   5  steering at high speed (understeer)   6  normal cornering load
 //   7  understeer tendency (front axle first)
-//   8  oversteer via handbrake (drift)      9  countersteer during drift
+//   8  oversteer via handbrake (drift)       9  countersteer during drift
 //   10 releasing the drift (smooth recovery) 11 ramps / airborne / landing
 //   12 boost pads (impulse + no re-trigger while inside)
 //   13 ordered checkpoint / lap validation (incl. cheating attempts)

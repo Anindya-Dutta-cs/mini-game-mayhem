@@ -61,7 +61,7 @@ export const PHYSICS = {
     frontalArea: 1.5,   // frontal area A [m^2]
     // Downforce: F = 0.5 * rho * Cl * A * v^2, added to the axle loads.
     downforceCl: 3.1,   // lift (negative lift) coefficient Cl [-]
-    aeroBalanceFront: 0.42, // fraction of downforce on the front axle [-]
+    aeroBalanceFront: 0.42, // fraction of downforce on the front axle [0..1]
     airborneDownforce: 0.02, // downforce multiplier while airborne [-]
   },
 

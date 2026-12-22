@@ -29,6 +29,19 @@ function tone(freq, dur, vol, type = 'sine', delay = 0) {
   }
 }
 
+// Continuous engine hum for the racing mode: two detuned oscillators whose
+// pitch follows the RPM. Started/stopped by the racing game, best-effort.
+let engine = null;
+function engineStopNow() {
+  if (!engine) return;
+  try {
+    engine.osc1.stop();
+    engine.osc2.stop();
+    engine.gain.disconnect();
+  } catch { /* already stopped */ }
+  engine = null;
+}
+
 export const Sfx = {
   unlock() { ensure(); },
   click() { tone(660, 0.07, 0.12, 'square'); },
@@ -73,6 +86,44 @@ export const Sfx = {
     }
   },
   eliminated() { tone(320, 0.2, 0.16, 'sawtooth'); tone(160, 0.3, 0.14, 'sawtooth', 0.12); },
+  // ---- racing mode ----
+  engineStart() {
+    const ac = ensure();
+    if (!ac || engine) return;
+    try {
+      const osc1 = ac.createOscillator();
+      const osc2 = ac.createOscillator();
+      const gain = ac.createGain();
+      osc1.type = 'sawtooth';
+      osc2.type = 'square';
+      osc1.frequency.value = 70;
+      osc2.frequency.value = 141;
+      gain.gain.value = 0.0;
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ac.destination);
+      osc1.start();
+      osc2.start();
+      engine = { osc1, osc2, gain };
+    } catch { /* audio is best-effort */ }
+  },
+  engineUpdate(intensity, drifting) {
+    if (!engine) return;
+    try {
+      const f = 58 + intensity * 150;
+      engine.osc1.frequency.value = f;
+      engine.osc2.frequency.value = f * 2 + (drifting ? 6 : 0);
+      engine.gain.gain.value = Math.min(0.035, 0.012 + intensity * 0.028);
+    } catch { /* audio is best-effort */ }
+  },
+  engineStop() { engineStopNow(); },
+  boost() {
+    tone(300, 0.08, 0.16, 'square');
+    tone(520, 0.1, 0.15, 'square', 0.06);
+    tone(760, 0.14, 0.14, 'square', 0.12);
+  },
+  checkpoint() { tone(880, 0.07, 0.13, 'triangle'); },
+  lap() { tone(784, 0.1, 0.14, 'triangle'); tone(1046, 0.16, 0.14, 'triangle', 0.09); },
   roundEnd() { tone(523, 0.12, 0.14, 'triangle'); tone(659, 0.12, 0.14, 'triangle', 0.12); tone(784, 0.25, 0.15, 'triangle', 0.24); },
   win() {
     [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 0.15, 'triangle', i * 0.13));

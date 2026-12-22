@@ -185,6 +185,21 @@ io.on('connection', (socket) => {
 
   socket.on('lottery:spin', () => roundManager.onSpin(socket));
 
+  // Grand Prix: the host starts a 5-lap race from the lobby panel.
+  socket.on('race:start', (data = {}, cb) => {
+    const lobby = lobbyManager.getBySocket(socket);
+    if (!lobby) return cb && cb({ ok: false, error: 'You are not in any lobby.' });
+    roundManager.startRace(lobby, socket, typeof cb === 'function' ? cb : undefined);
+  });
+
+  // Grand Prix: client car-state heartbeat (position/velocity/flags only;
+  // the server derives laps and positions itself).
+  socket.on('race:car', (data = {}) => {
+    const lobby = lobbyManager.getBySocket(socket);
+    if (!lobby) return;
+    roundManager.onRaceCarState(lobby, socket, data);
+  });
+
   socket.on('chat:send', (data = {}) => {
     const lobby = lobbyManager.getBySocket(socket);
     if (!lobby) return;

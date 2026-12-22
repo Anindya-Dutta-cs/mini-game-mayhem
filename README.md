@@ -57,6 +57,17 @@ Then set the visibility of port **3000** to Public in the Ports panel, and share
 | Maze Dash | A fresh random maze every round; race to the finish beacon |
 | Snowball Splat | Aim with the mouse and throw snowballs; three hits freezes you |
 
+## Grand Prix Racing
+
+The host can start a **5-lap race** with the whole lobby from the room panel
+(**Start Racing**) — the party wheel flow stays untouched. Up to 8 cars on
+original circuits (Aurora Bay, Vulcan Ridge) with launch ramps, glowing boost
+pads and a physics-based driving model: a dynamic bicycle model with Pacejka
+tires, friction-ellipse combined grip, aero downforce, weight transfer and a
+handbrake drift that emerges from the tire model. The server authoritatively
+validates ordered checkpoints and laps. Full details, physics equations and
+tuning guide: **[docs/RACING.md](docs/RACING.md)**.
+
 ## Lobby System
 
 - When creating a lobby you choose **Public** (appears in the lobby browser) or **Private** (invite code only)
@@ -103,6 +114,8 @@ scripts/check.js        Repo-wide syntax check
 | C→S | `lottery:spin` | The current player spins the wheel |
 | C→S | `player:input` `{mx, mz, j, aim}` | Move vector / jump / aim (50ms heartbeat) |
 | C→S | `game:action` `{aim}` | Game action (sumo push / throw snowball) — validated server-side |
+| C→S | `race:start` / `race:car` `{x,y,z,yaw,vx,vz,…}` | Grand Prix: host launches the race / car-state heartbeat (server validates laps itself) |
+| S→C | `race:lap` / `race:cp` / `race:finish` | Grand Prix race events |
 | C→S | `chat:send` `{text}` | Lobby chat |
 | S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state |
 | S→C | `lottery:turn` / `lottery:result` / `lottery:complete` | Wheel flow |

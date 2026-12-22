@@ -601,3 +601,197 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
   .room-main { width: min(94vw, 340px); }
   .player-grid { grid-template-columns: 1fr; }
 }
+
+
+/* ---------- Grand Prix racing HUD ---------- */
+
+#race-hud { position: absolute; inset: 0; pointer-events: none; z-index: 8; font-variant-numeric: tabular-nums; }
+#race-hud.hidden { display: none !important; }
+
+.rh-top {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.rh-lap, .rh-timer, .rh-pos {
+  background: rgba(10, 14, 30, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 16px;
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.rh-lap b, .rh-pos b { font-size: 24px; color: var(--accent); }
+.rh-lap span, .rh-pos span { font-size: 13px; color: var(--muted); }
+.rh-timer { font-family: ui-monospace, monospace; font-size: 22px; }
+
+.rh-standings {
+  position: absolute;
+  top: 84px;
+  right: 16px;
+  width: 190px;
+  background: rgba(10, 14, 30, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  backdrop-filter: blur(8px);
+}
+.rh-srow { display: flex; gap: 8px; font-size: 13px; align-items: baseline; }
+.rh-srow .rh-sp { width: 20px; color: var(--muted); font-family: ui-monospace, monospace; font-weight: 700; }
+.rh-srow .rh-sn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rh-srow .rh-sl { font-family: ui-monospace, monospace; color: var(--muted); }
+.rh-srow.me .rh-sn { color: var(--accent); }
+.rh-srow.fin { opacity: 0.55; }
+.rh-srow.fin .rh-sl { color: #51cf66; }
+
+.rh-times {
+  position: absolute;
+  top: 84px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  background: rgba(10, 14, 30, 0.6);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.rh-times #rh-best { color: #c0a34a; }
+
+.rh-center {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(30px, 6vw, 60px);
+  font-weight: 900;
+  letter-spacing: 3px;
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  white-space: nowrap;
+}
+.rh-center.anim { animation: rh-flash 1.4s ease forwards; }
+@keyframes rh-flash {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.rh-bottom {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+.rh-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.rh-drift, .rh-boost {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(10, 14, 30, 0.72);
+  color: var(--muted);
+  opacity: 0.35;
+  transition: opacity 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+.rh-drift.on { opacity: 1; color: #ff922b; border-color: #ff922b; box-shadow: 0 0 14px rgba(255, 146, 43, 0.45); }
+.rh-boost.on { opacity: 1; color: #22d3ee; border-color: #22d3ee; box-shadow: 0 0 14px rgba(34, 211, 238, 0.5); }
+
+.rh-speed {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  background: rgba(10, 14, 30, 0.78);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 18px;
+  backdrop-filter: blur(8px);
+}
+.rh-gearbox { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.rh-gear { font-size: 26px; font-weight: 900; color: #22d3ee; line-height: 1; }
+.rh-rpm { width: 16px; height: 46px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; display: flex; align-items: flex-end; }
+.rh-rpm-fill { width: 100%; height: 20%; background: linear-gradient(to top, #51cf66, #ffd43b, #ff6b6b); transition: height 0.08s linear; }
+.rh-kmh b { font-size: 40px; font-weight: 900; line-height: 1; }
+.rh-kmh span { font-size: 12px; color: var(--muted); margin-left: 4px; }
+
+.rh-hint {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 1px;
+  background: rgba(10, 14, 30, 0.6);
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.rh-debug {
+  position: absolute;
+  bottom: 52px;
+  left: 16px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #9fe8c5;
+  background: rgba(4, 10, 20, 0.82);
+  border: 1px solid rgba(159, 232, 197, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  max-width: 460px;
+}
+
+/* While racing, the generic party HUD trims itself down to the parts the
+   racing HUD does not duplicate (timer / board / hint are ours). */
+#hud.racing .hud-timer,
+#hud.racing .hud-board,
+#hud.racing .hud-controls-hint { display: none; }
+#hud.racing .hud-top { padding-top: 10px; }
+
+/* Final race leaderboard */
+.rh-board {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(9, 11, 26, 0.78);
+  backdrop-filter: blur(6px);
+}
+.rh-board h3 { margin: 0; letter-spacing: 4px; color: var(--accent); font-size: 22px; }
+.rh-lrow {
+  display: flex;
+  gap: 14px;
+  width: min(88vw, 430px);
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  align-items: baseline;
+}
+.rh-lrow.champion { background: rgba(255, 212, 59, 0.14); outline: 1px solid rgba(255, 212, 59, 0.5); }
+.rh-lrow .rh-medal { width: 40px; font-weight: 900; color: var(--muted); }
+.rh-lrow.champion .rh-medal { color: var(--accent); }
+.rh-lrow .rh-lname { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rh-lrow .rh-ltime { font-family: ui-monospace, monospace; font-size: 13px; color: var(--muted); }
+.rh-board-note { color: var(--muted); font-size: 12px; }

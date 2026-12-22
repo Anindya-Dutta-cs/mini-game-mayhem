@@ -38,6 +38,7 @@ function render(state, meId) {
   }
 
   $('#btn-start').classList.toggle('hidden', !(iAmHost && state.state === 'lobby'));
+  $('#btn-race').classList.toggle('hidden', !(iAmHost && state.state === 'lobby'));
   $('#room-hint').textContent = iAmHost && state.state === 'lobby'
     ? 'The wheel decides which games you play — hit "Start Game" to spin it!'
     : (state.state === 'lobby'

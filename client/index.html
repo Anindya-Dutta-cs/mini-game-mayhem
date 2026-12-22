@@ -80,6 +80,7 @@
           <div id="player-grid" class="player-grid"></div>
           <div class="room-actions">
             <span class="hint" id="room-hint">Waiting for the host to start...</span>
+            <button id="btn-race" class="btn accent big hidden" title="Launch a 5-lap Grand Prix race with everyone in this lobby">Start Racing</button>
             <button id="btn-start" class="btn primary big hidden">Start Game</button>
           </div>
           <div class="hud-controls-hint">WASD / Arrow keys to move · Space to jump · Drag mouse to orbit camera · Scroll to zoom</div>
@@ -138,6 +139,9 @@
         </div>
         <div class="hud-controls-hint">WASD to move · Space to jump · Click / F for game actions · Drag mouse to orbit camera</div>
       </div>
+
+      <!-- Grand Prix racing HUD -->
+      <div id="race-hud" class="hidden"></div>
 
       <!-- Round countdown -->
       <div id="countdown-overlay" class="hidden">

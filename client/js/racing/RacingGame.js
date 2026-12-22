@@ -1,0 +1,295 @@
+// =============================================================================
+// RacingGame - the client-side Grand Prix controller.
+//
+// Owns one race instance: circuit meshes, the local vehicle (fixed-timestep
+// physics + input), remote car presentation, the chase camera, the HUD, lap
+// timing and the 20 Hz state feed to the server. The server stays the
+// authority for laps/positions (race:* events correct the optimistic local
+// view); this module never claims a lap itself.
+//
+// Wired into the platform by client/js/games/grand-prix.js (build/apply/reset)
+// plus small hooks the racing mode adds to main.js (begin / race events).
+// Client-only module.
+// =============================================================================
+import * as THREE from 'three';
+import { getTrack } from './TrackManager.js';
+import { buildTrack, animateTrack } from './TrackGenerator.js';
+import { buildCar, updateVisual } from './FormulaCar.js';
+import { RacingCamera } from './RacingCamera.js';
+import { VehicleController } from './VehicleController.js';
+import { RacingHUD } from './RacingHUD.js';
+import { LapManager } from './LapManager.js';
+import { RACE, PHYSICS } from './physicsConfig.js';
+import { Sfx } from '../sfx.js';
+
+export class RacingGame {
+  constructor(scene) {
+    this.scene = scene;
+    this.active = false;
+    this.running = false;
+    this.results = null;
+  }
+
+  /* ------------------------------------------------------------ build */
+
+  build(meta) {
+    this.active = true;
+    this.running = false;
+    this.meta = meta;
+    const track = getTrack(meta.track);
+    this.track = track;
+    this.math = track.math;
+    this.laps = meta.laps || RACE.laps;
+    this.parts = buildTrack(this.scene, track.math);
+
+    // Wider fog + a racing sky for the circuit environment.
+    this.scene.scene.fog = new THREE.Fog(0x9fd4ff, 150, 460);
+
+    this.names = {};
+    this.colors = {};
+    for (const p of meta.players || []) {
+      this.names[p.id] = p.name;
+      this.colors[p.id] = p.colorIndex;
+    }
+
+    // Cars for everyone on the grid (local + remote) immediately, so the
+    // grid is full before the first snapshot arrives.
+    this.gridByPlayer = new Map();
+    (meta.grid || []).forEach((slot, i) => {
+      const p = (meta.players || [])[i];
+      if (!p) return;
+      this.gridByPlayer.set(p.id, slot);
+    });
+    for (const p of meta.players || []) {
+      this.scene.ensurePlayer(p.id, p.name, p.colorIndex, p.id === this.scene.localId);
+      const entry = this.scene.players.get(p.id);
+      const slot = this.gridByPlayer.get(p.id);
+      if (entry && slot) {
+        entry.group.position.set(slot.x, slot.y, slot.z);
+        entry.group.rotation.y = -slot.yaw;
+      }
+    }
+
+    const mySlot = this.gridByPlayer.get(this.scene.localId);
+    const iAmRacing = !!mySlot && !this.isSpectating();
+
+    this.hud = new RacingHUD(document.getElementById('race-hud'));
+    this.hud.show();
+
+    if (iAmRacing) {
+      this.controller = new VehicleController(track.adapter, {
+        x: mySlot.x,
+        z: mySlot.z,
+        yaw: mySlot.yaw,
+      });
+      this.controller.state.y = mySlot.y;
+      this.lapManager = new LapManager(this.math);
+      this.hud.flash(meta.trackName || this.track.def.name, 1600);
+      // 20 Hz state feed to the server (throttled, position + velocity only)
+      this.sendTimer = setInterval(() => {
+        if (!this.controller || this.controller.frozen) return;
+        const s = this.controller.netState();
+        if (s) this.scene.raceEmit && this.scene.raceEmit(s);
+      }, 50);
+    } else {
+      this.controller = null;
+      this.lapManager = null;
+      this.hud.flash('SPECTATING', 1600);
+    }
+
+    this.camera = new RacingCamera(this.scene.camera);
+    const camAnchor = mySlot || { x: 0, y: 0, z: 0 };
+    this.camera.reset(camAnchor);
+    this.clockT = 0;
+    this.lastG = null;
+    this._boostWas = false;
+    this._driftWas = false;
+  }
+
+  isSpectating() {
+    const me = this.scene.appLobby?.players?.find((p) => p.id === this.scene.localId);
+    return !me || me.spec === true;
+  }
+
+  /* ------------------------------------------------------------ per frame */
+
+  apply(g, dt) {
+    if (!this.active) return;
+    this.clockT += dt;
+    if (g) this.lastG = g;
+
+    const me = this.controller;
+
+    if (me) {
+      me.frame(dt, this.scene.keys);
+      const rs = me.renderState();
+      const p = this.scene.players.get(this.scene.localId);
+      if (p) {
+        p.group.position.x = rs.x;
+        p.group.position.z = rs.z;
+        p.group.rotation.y = -rs.yaw;
+        updateVisual(p.car, {
+          ...rs,
+          vx: rs.state.vx,
+          steer: rs.state.steer,
+          vyUp: rs.state.vyUp,
+          onGround: rs.state.onGround,
+          boostTime: rs.state.boostTime,
+          lastImpact: rs.state.lastImpact,
+          tel: rs.state.tel,
+          brakeGlow: me.display().brakeGlow,
+        }, dt);
+      }
+
+      // local HUD + lap prediction
+      const d = me.display();
+      this.hud.update({ ...d, lap: Math.min(this.lapManager.lap + 1, this.laps) });
+      if (this.running && !this.lapManager.finished) {
+        this.hud.timer(this.lapManager.raceTime(performance.now()));
+        if (p) {
+          for (const e of this.lapManager.update(rs.x, rs.z, performance.now())) {
+            if (e.type === 'lap') {
+              this.hud.flash(`LAP ${e.lap} · ${fmtMs(e.lapTime)}`, 1800);
+              this.hud.bestLast(this.lapManager.best, this.lapManager.last);
+              Sfx.lap();
+            } else if (e.type === 'cp') {
+              this.hud.flash(`CHECKPOINT ${e.cp}/${this.math.checkpoints.length}`, 900);
+              Sfx.checkpoint();
+            }
+          }
+        }
+        // engine + boost feedback
+        Sfx.engineUpdate(d.rpm * 0.6 + Math.min(0.4, d.kmh / 420), d.drifting);
+        if (d.boosting && !this._boostWas) Sfx.boost();
+        this._boostWas = d.boosting;
+        this._driftWas = d.drifting;
+      }
+
+      // camera
+      const st = rs.state;
+      if (this.running) {
+        this.camera.chase(dt, {
+          x: rs.x, y: rs.y, z: rs.z, yaw: rs.yaw,
+          speed: st.vx, boost: st.boostTime > 0, airborne: !st.onGround, vyUp: st.vyUp,
+        });
+      } else {
+        this.camera.orbit(dt, { x: rs.x, y: rs.y, z: rs.z });
+      }
+    } else {
+      // spectator: follow the leader
+      const leader = this.leaderEntry();
+      if (leader) this.camera.spectate(dt, leader);
+    }
+
+    // server race state on the HUD (positions, laps, finishers)
+    if (this.lastG) this.hud.updateRace(this.lastG, this.scene.localId, this.names);
+
+    // remote car visuals (wheels, lean, flags) from the latest server state
+    if (this.lastG && Array.isArray(this.lastG.cars)) {
+      for (const c of this.lastG.cars) {
+        if (c.id === this.scene.localId) continue;
+        const entry = this.scene.players.get(c.id);
+        if (!entry || !entry.car) continue;
+        const speed = Math.hypot(c.vx || 0, c.vz || 0);
+        entry.car.spinAcc = (entry.car.spinAcc || 0) + speed * dt;
+        updateVisual(entry.car, {
+          vx: speed * Math.sign(c.vx || 0),
+          steer: 0,
+          onGround: !c.ai,
+          boostTime: c.bo ? 1 : 0,
+          lastImpact: 0,
+          tel: { ay: 0, ax: 0 },
+          y: null,
+        }, dt);
+      }
+    }
+
+    animateTrack(this.parts, this.clockT);
+    if (me) this.hud.debug(me.state, me.state.tel, this.math, { substeps: me.substeps });
+  }
+
+  leaderEntry() {
+    if (!this.lastG || !Array.isArray(this.lastG.cars)) return null;
+    const cars = [...this.lastG.cars].sort((a, b) => a.pos - b.pos);
+    const target = cars.find((c) => !c.fin) || cars[0];
+    if (!target) return null;
+    const entry = this.scene.players.get(target.id);
+    if (!entry) return null;
+    return { x: entry.group.position.x, y: entry.group.position.y, z: entry.group.position.z, yaw: -entry.group.rotation.y, speed: Math.hypot(target.vx || 0, target.vz || 0) };
+  }
+
+  /* ------------------------------------------------------------ events */
+
+  /** Green light (game:begin). */
+  begin() {
+    if (!this.active) return;
+    this.running = true;
+    if (this.controller) {
+      this.controller.frozen = false;
+      this.lapManager.begin(performance.now());
+      Sfx.engineStart();
+    }
+    this.hud.countdown(0); // GO!
+  }
+
+  /** Server race events: race:lap / race:cp / race:finish. */
+  raceEvent(type, data) {
+    if (!this.active) return;
+    const mine = data && data.id === this.scene.localId;
+    if (type === 'lap' && mine) {
+      // The server's word wins for lap display; flash the official time.
+      this.hud.flash(`LAP ${data.lap} · ${fmtMs(data.lapTime * 1000)}`, 1800);
+      if (Number.isFinite(data.best)) this.hud.bestLast(data.best * 1000, data.lapTime * 1000);
+    } else if (type === 'cp' && mine) {
+      this.hud.flash(`CHECKPOINT ${data.cp}/${this.math.checkpoints.length}`, 900);
+    } else if (type === 'finish') {
+      if (mine) {
+        if (this.controller) this.controller.finished = true;
+        this.hud.flash(data.place === 1 ? 'WINNER!' : `FINISH · P${data.place}`, 2600);
+        Sfx.win();
+        Sfx.engineStop();
+      } else if (this.names[data.id]) {
+        this.hud.flash(`${this.names[data.id]} finished`, 1400);
+      }
+    }
+  }
+
+  /** round:end results (server-ordered). */
+  showResults(results) {
+    if (!this.active || !this.hud) return;
+    this.hud.leaderboard(results, this.names);
+    Sfx.engineStop();
+  }
+
+  /* ------------------------------------------------------------ teardown */
+
+  reset() {
+    this.active = false;
+    this.running = false;
+    if (this.sendTimer) {
+      clearInterval(this.sendTimer);
+      this.sendTimer = null;
+    }
+    Sfx.engineStop();
+    if (this.hud) {
+      this.hud.hide();
+      this.hud.removeLeaderboard();
+    }
+    // restore the hub atmosphere
+    if (this.scene && this.scene.scene) {
+      this.scene.scene.fog = new THREE.Fog(0x9fd4ff, 60, 140);
+    }
+    this.controller = null;
+    this.lapManager = null;
+    this.parts = null;
+    this.lastG = null;
+  }
+}
+
+function fmtMs(ms) {
+  if (!Number.isFinite(ms)) return '--:--.--';
+  const s = Math.max(0, ms) / 1000;
+  const m = Math.floor(s / 60);
+  const r = s - m * 60;
+  return `${m}:${r < 10 ? '0' : ''}${r.toFixed(2)}`;
+}

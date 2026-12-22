@@ -117,10 +117,71 @@ export const Sfx = {
     } catch { /* audio is best-effort */ }
   },
   engineStop() { engineStopNow(); },
-  boost() {
-    tone(300, 0.08, 0.16, 'square');
-    tone(520, 0.1, 0.15, 'square', 0.06);
-    tone(760, 0.14, 0.14, 'square', 0.12);
+  /** Wall contact: a scrape or thud whose weight follows the severity. */
+  wallHit(severity = 1) {
+    const ac = ensure();
+    if (!ac) return;
+    try {
+      const t0 = ac.currentTime;
+      const heavy = severity > 3.5;
+      const len = Math.floor(ac.sampleRate * (heavy ? 0.28 : 0.16));
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const bp = ac.createBiquadFilter();
+      bp.type = heavy ? 'lowpass' : 'bandpass';
+      bp.frequency.value = heavy ? 900 : 1400;
+      bp.Q.value = 1.2;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(Math.min(0.5, 0.1 + severity * 0.05), t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + len / ac.sampleRate + 0.05);
+      src.connect(bp).connect(g).connect(ac.destination);
+      src.start(t0);
+      if (heavy) tone(120, 0.12, 0.2, 'sine', 0.01); // body thump
+    } catch {
+      /* audio is best-effort */
+    }
+  },
+  /** Head-on crash: the big layered slam + tearing metal. */
+  crash() {
+    const ac = ensure();
+    if (!ac) return;
+    try {
+      const t0 = ac.currentTime;
+      // long debris noise sweep
+      const len = Math.floor(ac.sampleRate * 0.7);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(2600, t0);
+      lp.frequency.exponentialRampToValueAtTime(120, t0 + 0.7);
+      const g1 = ac.createGain();
+      g1.gain.setValueAtTime(0.55, t0);
+      g1.gain.exponentialRampToValueAtTime(0.001, t0 + 0.75);
+      src.connect(lp).connect(g1).connect(ac.destination);
+      src.start(t0);
+      // sub drop
+      const osc = ac.createOscillator();
+      const g2 = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(150, t0);
+      osc.frequency.exponentialRampToValueAtTime(30, t0 + 0.8);
+      g2.gain.setValueAtTime(0.45, t0);
+      g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.85);
+      osc.connect(g2).connect(ac.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.9);
+      // tearing metal: falling sawtooth clangs
+      [840, 620, 470, 330].forEach((f, i) => tone(f, 0.1, 0.1, 'sawtooth', 0.08 + i * 0.07));
+    } catch {
+      /* audio is best-effort */
+    }
   },
   checkpoint() { tone(880, 0.07, 0.13, 'triangle'); },
   lap() { tone(784, 0.1, 0.14, 'triangle'); tone(1046, 0.16, 0.14, 'triangle', 0.09); },

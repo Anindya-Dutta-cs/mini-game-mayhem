@@ -2,11 +2,14 @@
 // TrackGenerator - turns a TrackMath circuit into Three.js geometry.
 //
 // Everything is procedural: asphalt ribbon (with the centreline elevation),
-// rumble strips on the corners, barriers, launch-ramp wedges, glowing boost
-// pads, checkpoint gates, the start gantry + finish line and trackside
-// decoration. Repeated pieces are InstancedMeshes; materials and geometries
-// are created once and shared. The whole circuit is added to scene.envGroup
-// so the generic environment teardown disposes it.
+// rumble strips on the corners, barriers, checkpoint gates, the start gantry
+// + finish line and trackside decoration. The barrier walls follow the SAME
+// smooth per-side limit curves the physics clamps against (TrackMath's
+// taut-string limits), so what you see is exactly what collides - a single
+// continuous band per side with no gaps, notches or bumps. Repeated pieces
+// are InstancedMeshes; materials and geometries are created once and shared.
+// The whole circuit is added to scene.envGroup so the generic environment
+// teardown disposes it.
 //
 // Client-only module (imports THREE).
 // =============================================================================
@@ -85,18 +88,9 @@ export function buildTrack(scene, track) {
     g.add(ribbon(N, (i) => [at(i, side * half, track.samples[i % N].y + 0.03), at(i, side * (half + kerbW), track.samples[i % N].y + 0.03)],
       (i) => (Math.floor(i / 3) % 2 ? 0xe03131 : 0xf1f3f5),
       (i) => track.samples[i].curv > 0.014));
-    g.add(barrier(track, side, B));
-  }
-
-  /* ---- ramps ---- */
-  for (const r of def.ramps || []) g.add(buildRamp(track, r));
-
-  /* ---- boost pads ---- */
-  const boostPads = [];
-  for (const b of def.boosts || []) {
-    const pad = buildBoostPad(track, b);
-    boostPads.push(pad);
-    g.add(pad);
+    // the barrier: one continuous smooth band per side, built from the same
+    // limit curves the physics uses (nothing can clip through, nothing jags)
+    g.add(barrier(track, side));
   }
 
   /* ---- checkpoints + finish ---- */
@@ -153,7 +147,7 @@ export function buildTrack(scene, track) {
   g.add(decor(track, def));
 
   scene.envGroup.add(g);
-  return { group: g, boostPads };
+  return { group: g };
 }
 
 /* ------------------------------------------------------------------ pieces */
@@ -201,117 +195,20 @@ function ribbon(N, edges, color, keep = () => true) {
   return mesh;
 }
 
-/** One continuous wall, with the self-crossing loops on tight corners removed. */
-function barrier(track, side, B) {
-  const clear = (B - 0.25) ** 2;
+/** One continuous wall per side, offset by the smooth shared barrier limits.
+ *  These are the exact curves the physics clamps against, so the visible
+ *  wall and the collision wall are the same object - smooth everywhere. */
+function barrier(track, side) {
+  const limit = side > 0 ? track.barrierLeft : track.barrierRight;
+  const N = track.samples.length;
   const pts = [];
-  for (const sm of track.samples) {
-    const x = sm.x + sm.nx * B * side;
-    const z = sm.z + sm.nz * B * side;
-    if (track.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < clear)) continue;
-    pts.push({ x, y: sm.y, z });
+  for (let i = 0; i < N; i++) {
+    const sm = track.samples[i];
+    pts.push({ x: sm.x + sm.nx * limit[i] * side, y: sm.y, z: sm.z + sm.nz * limit[i] * side });
   }
   const M = pts.length;
   const p = (i, h) => [pts[i % M].x, pts[i % M].y + h, pts[i % M].z];
   return ribbon(M, (i) => [p(i, 0), p(i, 0.9)], (i) => (Math.floor(i / 6) % 2 ? 0x364fc7 : 0xdae0e6));
-}
-
-function buildRamp(track, r) {
-  const L = track.length;
-  const s0 = r.s * L;
-  const rise = r.len * 0.72;
-  const half = r.halfWidth || 4;
-  // Sample the rising face from the shared height profile.
-  const steps = 10;
-  const profile = [];
-  for (let i = 0; i <= steps; i++) {
-    const u = (i / steps) * rise;
-    profile.push(track.rampHeight(s0 + u, r.lat || 0));
-  }
-  const wedge = new THREE.Group();
-  const geo = new THREE.BufferGeometry();
-  const verts = [];
-  const idx = [];
-  for (let i = 0; i <= steps; i++) {
-    const f = track.sampleAt(track.toAbsS(s0 + (i / steps) * rise));
-    const x0 = f.x + f.nx * ((r.lat || 0) - half);
-    const z0 = f.z + f.nz * ((r.lat || 0) - half);
-    const x1 = f.x + f.nx * ((r.lat || 0) + half);
-    const z1 = f.z + f.nz * ((r.lat || 0) + half);
-    verts.push(x0, f.y + profile[i], z0, x1, f.y + profile[i], z1);
-  }
-  for (let i = 0; i < steps; i++) {
-    const a = i * 2;
-    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-  }
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const face = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xffa94d, roughness: 0.75 }));
-  face.receiveShadow = true;
-  face.castShadow = true;
-  wedge.add(face);
-  // side walls
-  for (const side of [-1, 1]) {
-    const w = [];
-    const wi = [];
-    for (let i = 0; i <= steps; i++) {
-      const f = track.sampleAt(track.toAbsS(s0 + (i / steps) * rise));
-      const x = f.x + f.nx * ((r.lat || 0) + side * half);
-      const z = f.z + f.nz * ((r.lat || 0) + side * half);
-      w.push(x, f.y, z, x, f.y + profile[i], z);
-    }
-    for (let i = 0; i < steps; i++) {
-      const a = i * 2;
-      wi.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.Float32BufferAttribute(w, 3));
-    sg.setIndex(wi);
-    sg.computeVertexNormals();
-    const m = new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ color: 0xe8590c, roughness: 0.8, side: THREE.DoubleSide }));
-    wedge.add(m);
-  }
-  return wedge;
-}
-
-function buildBoostPad(track, b) {
-  const L = track.length;
-  const s0 = b.s * L;
-  const tex = boostTexture();
-  const geo = new THREE.PlaneGeometry(b.halfWidth * 2, b.len);
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95 });
-  const mesh = new THREE.Mesh(geo, mat);
-  const f0 = track.sampleAt(track.toAbsS(s0 + b.len / 2));
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.rotation.z = -Math.atan2(f0.tz, f0.tx);
-  mesh.position.set(f0.x + (f0.nx || 0) * (b.lat || 0), f0.y + 0.035, f0.z + (f0.nz || 0) * (b.lat || 0));
-  mesh.userData.pulse = Math.random() * Math.PI * 2;
-  return mesh;
-}
-
-let _boostTex = null;
-function boostTexture() {
-  if (_boostTex) return _boostTex;
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgba(0,0,0,0)';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = '#22d3ee';
-  for (let k = 0; k < 3; k++) {
-    const y = 18 + k * 40;
-    ctx.beginPath();
-    ctx.moveTo(20, y + 18);
-    ctx.lineTo(64, y);
-    ctx.lineTo(108, y + 18);
-    ctx.lineTo(64, y + 32);
-    ctx.closePath();
-    ctx.fill();
-  }
-  _boostTex = new THREE.CanvasTexture(c);
-  return _boostTex;
 }
 
 let _checker = null;
@@ -467,12 +364,4 @@ function mulberry(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/** Animate track bits (boost pad pulse). Called every frame by RacingGame. */
-export function animateTrack(parts, t) {
-  if (!parts) return;
-  for (const pad of parts.boostPads) {
-    pad.material.opacity = 0.7 + 0.3 * Math.sin(t * 5 + pad.userData.pulse);
-  }
 }

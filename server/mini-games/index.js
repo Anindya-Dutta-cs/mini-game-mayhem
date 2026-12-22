@@ -7,6 +7,7 @@ import { BombTag } from './bomb-tag.js';
 import { CoinRush } from './coin-rush.js';
 import { MazeDash } from './maze-dash.js';
 import { SnowballSplat } from './snowball-splat.js';
+import { GrandPrix } from './grand-prix.js';
 import { FreeRoam } from './base-game.js';
 
 export const GAMES = [
@@ -25,6 +26,17 @@ const ACTIVE_GAMES = {
   'coin-rush': CoinRush,
   'maze-dash': MazeDash,
   'snowball-splat': SnowballSplat,
+  'grand-prix': GrandPrix, // launched via the host's "Start Racing" button
+};
+
+// Grand Prix definition. Deliberately NOT in GAMES (the wheel keeps its
+// original party lineup); the host starts races with race:start instead.
+// Add this object to GAMES if you want the wheel to draw races too.
+export const RACE_GAME_DEF = {
+  id: 'grand-prix',
+  name: 'Grand Prix',
+  color: '#ff922b',
+  tagline: '5 laps of Formula-style racing — drifting, ramps and boost pads',
 };
 
 export function gameClass(id) {
@@ -32,6 +44,7 @@ export function gameClass(id) {
 }
 
 export function gameDef(id) {
+  if (id === 'grand-prix') return RACE_GAME_DEF;
   return GAMES.find((g) => g.id === id) || { id: 'free-roam', name: 'Free Roam', color: '#9aa3c7', tagline: 'Just hang out' };
 }
 

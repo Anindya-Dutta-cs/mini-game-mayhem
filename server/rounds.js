@@ -242,9 +242,15 @@ export class RoundManager {
     const game = new G({ lobby, players: participants, io: this.io });
     game.init();
     session.game = game;
+    this.launchRound(session, game, def);
+  }
 
+  // Countdown -> begin -> safety-net launch shared by every round (party
+  // games and Grand Prix races both use it).
+  launchRound(session, game, def) {
+    const { lobby } = session;
     const payload = {
-      roundIndex: index + 1,
+      roundIndex: session.roundIndex + 1,
       totalRounds: session.playlist.length,
       game: def,
       meta: game.serializeStatic(),
@@ -255,7 +261,7 @@ export class RoundManager {
 
     this.setPhase(session, 'countdown');
     this.io.to(lobby.id).emit('game:state', payload);
-    this.sys(session, `Game ${index + 1}: ${def.name}`);
+    this.sys(session, `Game ${session.roundIndex + 1}: ${def.name}`);
 
     for (let t = 3; t >= 1; t--) {
       this.schedule(session, (3 - t + 1) * COUNTDOWN_STEP_MS, () => {
@@ -275,6 +281,44 @@ export class RoundManager {
     this.schedule(session, (game.timeLeft + 10) * 1000, () => {
       if (session.phase === 'playing' && session.game === game) this.endRound(session);
     });
+  }
+
+  /* ------------------------------------------------ Grand Prix (host race) */
+
+  // Launch a 5-lap race with the whole lobby, bypassing the wheel. Solo
+  // practice is allowed; the party flow itself is untouched.
+  startRace(lobby, socket, cb) {
+    const session = this.sessions.get(lobby.id);
+    if (!session) return cb && cb({ ok: false, error: 'Lobby not found.' });
+    if (lobby.hostId !== socket.id) return cb && cb({ ok: false, error: 'Only the host can start the race.' });
+    if (session.phase !== 'hub') return cb && cb({ ok: false, error: 'A game is already in progress.' });
+    const participants = [...lobby.players.values()].filter((p) => !p.spec);
+    if (participants.length < 1) return cb && cb({ ok: false, error: 'Nobody here to race.' });
+
+    for (const p of lobby.players.values()) {
+      p.score = 0;
+      p.spec = false;
+    }
+
+    session.playlist = [gameDef('grand-prix')];
+    session.roundIndex = 0;
+    const G = gameClass('grand-prix');
+    const game = new G({ lobby, players: participants, io: this.io });
+    game.init();
+    session.game = game;
+    this.launchRound(session, game, session.playlist[0]);
+    const meta = session.lastGameState?.meta || {};
+    cb && cb({ ok: true, track: meta.trackName });
+  }
+
+  // Car-state reports from racing clients -> the active race (validated,
+  // rate-limited and anti-cheated inside the racing server).
+  onRaceCarState(lobby, socket, data) {
+    const session = this.sessions.get(lobby.id);
+    if (!session || session.phase !== 'playing' || !session.game) return;
+    const p = lobby.players.get(socket.id);
+    if (!p || p.spec) return;
+    if (typeof session.game.onCarState === 'function') session.game.onCarState(p, data || {});
   }
 
   endRound(session) {

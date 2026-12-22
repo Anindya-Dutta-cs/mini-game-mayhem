@@ -6,6 +6,7 @@ import * as bomb from './bomb-tag.js';
 import * as coins from './coin-rush.js';
 import * as maze from './maze-dash.js';
 import * as snow from './snowball-splat.js';
+import * as gp from './grand-prix.js';
 
 const VISUALS = {
   'sumo-arena': sumo,
@@ -14,6 +15,7 @@ const VISUALS = {
   'coin-rush': coins,
   'maze-dash': maze,
   'snowball-splat': snow,
+  'grand-prix': gp,
 };
 
 export function buildEnvironment(scene, envId, meta) {

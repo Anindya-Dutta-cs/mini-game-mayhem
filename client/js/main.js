@@ -6,6 +6,7 @@ import * as room from './room.js';
 import { GameScene } from './scene.js';
 import { Sfx } from './sfx.js';
 import { escapeHtml } from './shared.js';
+import { raceBegin, raceEvent, raceResults, raceDebugToggle } from './games/grand-prix.js';
 
 const app = {
   lobby: null,
@@ -169,6 +170,15 @@ $('#btn-start').addEventListener('click', async () => {
   if (!res.ok) hud.showToast(res.error, 'error');
 });
 
+// Host shortcut: launch a 5-lap Grand Prix race with the whole lobby
+// (bypasses the wheel; the party flow stays untouched).
+$('#btn-race').addEventListener('click', async () => {
+  Sfx.click();
+  const res = await emitAck('race:start', {});
+  if (!res.ok) hud.showToast(res.error, 'error');
+  else if (res.track) hud.showToast(`Grid formed at ${res.track} — lights out soon!`);
+});
+
 $('#player-grid').addEventListener('click', (e) => {
   const btn = e.target.closest('.kick-btn');
   if (btn && btn.dataset.target) {
@@ -198,6 +208,15 @@ $('#btn-copy-code').addEventListener('click', async () => {
 
 $('#btn-continue').addEventListener('click', () => {
   hud.hideOverlays();
+});
+
+// Grand Prix debug overlay (F3): velocity, accelerations, slip angles,
+// drift state, downforce, grip usage, lap progress and the sim timestep.
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'F3' && app.env === 'grand-prix') {
+    e.preventDefault();
+    raceDebugToggle();
+  }
 });
 
 function leaveToMenu(msg) {
@@ -259,6 +278,10 @@ socket.on('lobby:state', (state) => {
   }
   app.lobby = state;
   room.updateRoom(state, socket.id);
+  if (app.scene) {
+    app.scene.appLobby = state;
+    app.scene.raceEmit = app.scene.raceEmit || ((payload) => socket.emit('race:car', payload));
+  }
 
   const me = state.players.find((p) => p.id === socket.id);
   const isHub = state.state === 'lobby';
@@ -297,6 +320,7 @@ socket.on('game:state', (g) => {
   app.env = g.game.id;
   app.scene.setEnvironment(g.game.id, g.meta);
   app.scene.inputFrozen = !g.playing; // countdown until game:begin
+  document.getElementById('hud').classList.toggle('racing', g.game.id === 'grand-prix');
   hud.setRound(g);
   hud.setGameTime(g.duration);
   if (g.playing) {
@@ -324,6 +348,7 @@ socket.on('game:begin', (d) => {
   hud.hideCountdown();
   hud.onBegin(d);
   if (app.scene) app.scene.inputFrozen = false;
+  if (app.env === 'grand-prix') raceBegin();
 });
 
 socket.on('world:snapshot', (snap) => {
@@ -343,6 +368,10 @@ socket.on('world:snapshot', (snap) => {
 });
 
 socket.on('round:end', (d) => {
+  if (app.env === 'grand-prix') {
+    raceResults(d.results || []);
+    return; // the racing board replaces the generic modal
+  }
   hud.showRoundEnd(d);
 });
 
@@ -351,6 +380,10 @@ socket.on('game:over', (d) => {
     hud.hideOverlays();
   });
 });
+
+socket.on('race:lap', (d) => raceEvent('lap', d));
+socket.on('race:cp', (d) => raceEvent('cp', d));
+socket.on('race:finish', (d) => raceEvent('finish', d));
 
 socket.on('chat:message', (m) => room.appendChat(m));
 

@@ -29,30 +29,37 @@ export function buildTrack(scene, track) {
   ground.receiveShadow = true;
   g.add(ground);
 
+  // +1 where the corner turns toward the normal (left of travel), -1 otherwise
+  const turn = track.samples.map((sm, i) => {
+    const p = track.samples[(i - 3 + N) % N];
+    const q = track.samples[(i + 3) % N];
+    return Math.sign((q.tx - p.tx) * sm.nx + (q.tz - p.tz) * sm.nz) || 1;
+  });
+
+  // point at a signed lateral offset; never crosses the centre of a tight corner
+  const at = (i, lat, y) => {
+    const sm = track.samples[i % N];
+    let d = Math.abs(lat);
+    if (Math.sign(lat) === turn[i % N]) d = Math.min(d, Math.max(2.2, 1 / Math.max(sm.curv, 1e-6) - 0.5));
+    d *= Math.sign(lat);
+    return [sm.x + sm.nx * d, y, sm.z + sm.nz * d];
+  };
+
   /* ---- asphalt ribbon ---- */
   // Inner-edge width clamps on tight apexes so the ribbon never folds over
   // itself through a hairpin (the road narrows slightly, like a real one).
-  const left = [];
-  const right = [];
-  for (let i = 0; i <= N; i++) {
-    const sm = track.samples[i % N];
-    const r = 1 / Math.max(sm.curv, 1e-6);
-    const maxHalf = Math.max(2.2, r - 1.2);
-    const w = Math.min(half, maxHalf);
-    left.push([sm.x + sm.nx * w, sm.y, sm.z + sm.nz * w]);
-    right.push([sm.x - sm.nx * w, sm.y, sm.z - sm.nz * w]);
-  }
   const positions = [];
   const uvs = [];
   const indices = [];
   for (let i = 0; i <= N; i++) {
-    positions.push(...left[i], ...right[i]);
+    const y = track.samples[i % N].y;
+    positions.push(...at(i, half, y), ...at(i, -half, y));
     const v = (i * track.sStep) / 8;
     uvs.push(0, v, 1, v);
   }
   for (let i = 0; i < N; i++) {
     const a = i * 2;
-    indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); // faces up
   }
   const roadGeo = new THREE.BufferGeometry();
   roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -63,65 +70,22 @@ export function buildTrack(scene, track) {
   road.receiveShadow = true;
   g.add(road);
 
-  // racing line edge stripes
-  g.add(edgeStripe(track, left, 0.35, 0.06));
-  g.add(edgeStripe(track, right, 0.35, 0.06));
-
-  /* ---- kerbs on the corners ---- */
-  {
-    const spots = [];
-    for (let i = 0; i < N; i += 3) {
-      const sm = track.samples[i];
-      if (sm.curv > 0.014) {
-        const side = sm.curv > 0 ? 1 : -1; // outside of the corner
-        const nx = sm.nx * side;
-        const nz = sm.nz * side;
-        spots.push({ x: sm.x + nx * (half + kerbW / 2), y: sm.y, z: sm.z + nz * (half + kerbW / 2), a: Math.atan2(sm.tz, sm.tx) });
-      }
-    }
-    const kerb = new THREE.InstancedMesh(kerbGeometry(kerbW), kerbMaterial(), Math.max(1, spots.length));
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const one = new THREE.Vector3(1, 1, 1);
-    const up = new THREE.Vector3(0, 1, 0);
-    spots.forEach((sp, i) => {
-      q.setFromAxisAngle(up, -sp.a);
-      m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), q, one);
-      kerb.setMatrixAt(i, m);
-      kerb.setColorAt(i, new THREE.Color(i % 2 ? 0xe03131 : 0xf1f3f5));
-    });
-    kerb.castShadow = false;
-    kerb.receiveShadow = true;
-    g.add(kerb);
-  }
-
-  /* ---- barriers ---- */
-  {
-    const barrierL = def.barrierLateral;
-    const step = Math.max(3, Math.round(4 / track.sStep));
-    const spots = [];
-    for (let i = 0; i < N; i += step) {
-      const sm = track.samples[i];
-      for (const side of [-1, 1]) {
-        spots.push({ x: sm.x + sm.nx * barrierL * side, y: sm.y + 0.45, z: sm.z + sm.nz * barrierL * side, a: Math.atan2(sm.tz, sm.tx) });
-      }
-    }
-    const wall = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(4.2, 0.9, 0.28),
-      new THREE.MeshStandardMaterial({ color: 0xdae0e6, roughness: 0.7 }),
-      Math.max(1, spots.length)
-    );
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const one = new THREE.Vector3(1, 1, 1);
-    const up = new THREE.Vector3(0, 1, 0);
-    spots.forEach((sp, i) => {
-      q.setFromAxisAngle(up, -sp.a);
-      m.compose(new THREE.Vector3(sp.x, sp.y, sp.z), q, one);
-      wall.setMatrixAt(i, m);
-    });
-    wall.castShadow = false;
-    g.add(wall);
+  const B = def.barrierLateral;
+  for (const side of [-1, 1]) {
+    // white edge line
+    g.add(ribbon(N, (i) => [at(i, side * (half - 0.35), track.samples[i % N].y + 0.02), at(i, side * half, track.samples[i % N].y + 0.02)], () => 0xf1f3f5));
+    // grass verge at road height, so the road no longer floats
+    g.add(ribbon(N, (i) => [at(i, side * half, track.samples[i % N].y - 0.03), at(i, side * (B + 0.5), track.samples[i % N].y - 0.03)], () => 0x6aaa55));
+    // embankment sloping down to the ground
+    g.add(ribbon(N, (i) => {
+      const y = Math.max(0, track.samples[i % N].y);
+      return [at(i, side * (B + 0.5), y - 0.03), at(i, side * (B + 0.5 + Math.min(8, y * 1.5 + 0.1)), -0.06)];
+    }, () => 0x4f8a40));
+    // red and white kerbs, both sides of every corner
+    g.add(ribbon(N, (i) => [at(i, side * half, track.samples[i % N].y + 0.03), at(i, side * (half + kerbW), track.samples[i % N].y + 0.03)],
+      (i) => (Math.floor(i / 3) % 2 ? 0xe03131 : 0xf1f3f5),
+      (i) => track.samples[i].curv > 0.014));
+    g.add(barrier(track, side, B));
   }
 
   /* ---- ramps ---- */
@@ -215,34 +179,41 @@ function asphaltMaterial() {
   return _asphalt;
 }
 
-let _kerbGeo = null;
-let _kerbMat = null;
-function kerbGeometry(kerbW) {
-  if (!_kerbGeo) _kerbGeo = new THREE.BoxGeometry(kerbW, 0.10, 3.6);
-  return _kerbGeo;
-}
-function kerbMaterial() {
-  if (!_kerbMat) {
-    _kerbMat = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: false });
+/** Flat strip between two edges. edges(i) -> [p0, p1]; colour is per segment. */
+function ribbon(N, edges, color, keep = () => true) {
+  const pos = [];
+  const col = [];
+  const c = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    if (!keep(i)) continue;
+    const [a, b] = edges(i);
+    const [d, e] = edges(i + 1);
+    pos.push(...a, ...b, ...d, ...b, ...e, ...d);
+    c.set(color(i));
+    for (let k = 0; k < 6; k++) col.push(c.r, c.g, c.b);
   }
-  return _kerbMat;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
-function edgeStripe(track, pts, w, y) {
-  const positions = [];
-  const indices = [];
-  const count = pts.length;
-  for (let i = 0; i < count; i++) {
-    const p = pts[i];
-    positions.push(p[0], p[1] + y, p[2]);
+/** One continuous wall, with the self-crossing loops on tight corners removed. */
+function barrier(track, side, B) {
+  const clear = (B - 0.25) ** 2;
+  const pts = [];
+  for (const sm of track.samples) {
+    const x = sm.x + sm.nx * B * side;
+    const z = sm.z + sm.nz * B * side;
+    if (track.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < clear)) continue;
+    pts.push({ x, y: sm.y, z });
   }
-  const line = new THREE.Line(
-    new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)),
-    new THREE.LineBasicMaterial({ color: 0xf5f6f7 })
-  );
-  void indices;
-  void w;
-  return line;
+  const M = pts.length;
+  const p = (i, h) => [pts[i % M].x, pts[i % M].y + h, pts[i % M].z];
+  return ribbon(M, (i) => [p(i, 0), p(i, 0.9)], (i) => (Math.floor(i / 6) % 2 ? 0x364fc7 : 0xdae0e6));
 }
 
 function buildRamp(track, r) {
@@ -406,7 +377,7 @@ function decor(track, def) {
     // reject spots that land near ANY part of the circuit, not just this sample
     const clear = def.barrierLateral + 2;
     if (track.samples.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < clear * clear)) continue;
-    const y = sm.y;
+    const y = 0; // trees stand on the ground, not at road height
     const s = 0.8 + rnd() * 0.9;
     m.makeScale(s, s, s);
     m.setPosition(x, y + 1.0 * s, z);
@@ -427,7 +398,7 @@ function decor(track, def) {
   let built = 0;
   for (let i = 0; i < track.samples.length && built < stands; i += Math.floor(track.samples.length / stands)) {
     const sm = track.samples[i];
-    const side = sm.curv > 0 ? -1 : 1;
+    const side = outside(track, i);
     const lat = (def.barrierLateral + 7) * side;
     const stand = new THREE.Group();
     const base = new THREE.Mesh(new THREE.BoxGeometry(16, 2.2, 6), standMat);
@@ -439,7 +410,12 @@ function decor(track, def) {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(17, 0.4, 7), standMat);
     roof.position.y = 4.6;
     stand.add(base, seats, roof);
-    stand.position.set(sm.x + sm.nx * lat, sm.y, sm.z + sm.nz * lat);
+    if (sm.y > 0.2) {
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(16, sm.y, 6), standMat);
+      plinth.position.y = -1.1 - sm.y / 2;
+      stand.add(plinth);
+    }
+    stand.position.set(sm.x + sm.nx * lat, sm.y + 1.1, sm.z + sm.nz * lat);
     stand.rotation.y = -Math.atan2(sm.tz, sm.tx);
     stand.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     g.add(stand);
@@ -454,7 +430,7 @@ function decor(track, def) {
   for (let i = 0; i < track.samples.length; i += 6) {
     const sm = track.samples[i];
     if (sm.curv > 0.045 && i % 12 === 0) {
-      tireSpots.push({ x: sm.x + sm.nx * (def.barrierLateral - 1) * (sm.curv > 0 ? -1 : 1), y: sm.y, z: sm.z + sm.nz * (def.barrierLateral - 1) * (sm.curv > 0 ? -1 : 1) });
+      tireSpots.push({ x: sm.x + sm.nx * (def.barrierLateral - 1) * outside(track, i), y: sm.y, z: sm.z + sm.nz * (def.barrierLateral - 1) * outside(track, i) });
     }
   }
   if (tireSpots.length) {
@@ -471,6 +447,15 @@ function decor(track, def) {
   }
   void tireCount;
   return g;
+}
+
+/** Which normal direction (+1 / -1) points to the outside of the corner. */
+function outside(track, i) {
+  const N = track.samples.length;
+  const sm = track.samples[i];
+  const p = track.samples[(i - 3 + N) % N];
+  const q = track.samples[(i + 3) % N];
+  return -(Math.sign((q.tx - p.tx) * sm.nx + (q.tz - p.tz) * sm.nz) || 1);
 }
 
 function mulberry(seed) {

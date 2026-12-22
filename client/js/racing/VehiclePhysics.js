@@ -7,6 +7,12 @@
 //   r   yaw rate [rad/s]                 yaw heading [rad]
 //   y   height above track ground [m]    vyUp vertical velocity [m/s]
 //
+// Crash / balance states (set by the wall adapter, integrated here):
+//   crashT  time left in a crashing tumble [s] - driver input is ignored and
+//           the kart slides/spins until it recovers
+//   wobT    wall-skim balance loss [s] - a decaying yaw/roll wobble plus a
+//           temporary grip reduction, so a skim costs control, not speed
+//
 // Core equations (see the sections below):
 //   Slip angles      alphaF = delta - atan((vy + a*r) / |vx|)
 //                    alphaR =         - atan((vy - b*r) / |vx|)
@@ -25,7 +31,7 @@
 // Shared module (client + server): no platform specific imports. The caller
 // supplies a terrain adapter:
 //   adapter.ground(x, z) -> { y, mu, surface }
-//   adapter.wall(state)  -> optional, mutates state on a barrier hit
+//   adapter.wall(state)  -> optional, mutates state on a barrier contact
 // =============================================================================
 import { PHYSICS, AERO } from './physicsConfig.js';
 import { lateralForce, longitudinalForce, effectiveMu, frictionEllipse } from './TireModel.js';
@@ -37,8 +43,6 @@ const AE = PHYSICS.aero;
 const ST = PHYSICS.steering;
 const DR = PHYSICS.drift;
 const AB = PHYSICS.airborne;
-const BO = PHYSICS.boost;
-const SIM = PHYSICS.sim;
 
 const G = AB.gravity;
 const LOW_SPEED = 1.6;      // below this the model blends to kinematic steering [m/s]
@@ -54,18 +58,25 @@ export function createVehicleState({ x, z, yaw }) {
     steer: 0,                   // current front wheel angle [rad]
     driftGrip: 1,               // current rear lateral grip multiplier [0..1]
     onGround: true,
-    boostTime: 0,               // remaining boost force time [s]
-    boostCooldown: 0,           // guards pad re-entry bookkeeping (controller)
     lapDist: 0,                 // distance travelled (odometer) [m]
     finished: false,
     frozen: true,               // true until the race starts (grid hold)
     lastImpact: 0,              // vertical landing impact of the last step [m/s]
-    _boostInside: false,        // boost pad occupancy (re-entry bookkeeping)
+    // crash + wall-balance state (see the file header)
+    crashT: 0,                  // remaining crash tumble time [s]
+    crashDur: 1,                // duration of that crash (for the renderer) [s]
+    crashCooldown: 0,            // guards against instant re-crash triggers [s]
+    wobT: 0,                    // remaining balance-loss wobble time [s]
+    wobDur: 1,                  // duration of that wobble [s]
+    wobAmp: 0,                  // wobble strength 0..1
+    wobPhase: 0,                // wobble flutter phase [rad]
+    wallPulse: 0,              // wall impact severity for the client (sfx/shake)
+    _wallTouch: false,          // a hitbox point is currently in wall contact
     // telemetry (filled each step, also used by the debug HUD)
     tel: {
       ax: 0, ay: 0, alphaF: 0, alphaR: 0, FyF: 0, FyR: 0, FxF: 0, FxR: 0,
       downforce: 0, drag: 0, gripUseF: 0, gripUseR: 0, mu: 1, drifting: false,
-      airborne: false, boost: false, axSmooth: 0,
+      airborne: false, crash: false, axSmooth: 0,
     },
     _axSmoothed: 0,
   };
@@ -93,6 +104,29 @@ export function stepVehicle(state, input, dt, adapter) {
   const tel = state.tel;
   tel.lastImpact = 0;
   state.lastImpact = 0;
+
+  // --- 0. crash tumble / wall-skim balance state -----------------------
+  if (state.crashT > 0) {
+    state.crashT = Math.max(0, state.crashT - dt);
+    // dazed: the driver is a passenger until the kart settles
+    input = { throttle: 0, brake: 0, steer: 0, drift: 0 };
+  }
+  if (state.crashCooldown > 0) state.crashCooldown = Math.max(0, state.crashCooldown - dt);
+  let wobGrip = 1;
+  if (state.wobT > 0) {
+    state.wobT = Math.max(0, state.wobT - dt);
+    state.wobPhase += 16 * dt;
+    const decay = state.wobT / state.wobDur;
+    const w = state.wobAmp * decay * decay; // ease-out
+    if (state.onGround) {
+      // the kart weaves: yaw flutter + a touch of lateral sway
+      state.r += Math.sin(state.wobPhase) * w * 2.4 * dt;
+      state.vy += Math.sin(state.wobPhase * 0.73 + 1.1) * w * 1.5 * dt;
+    }
+    wobGrip = 1 - PHYSICS.wall.wobbleGripLoss * decay * state.wobAmp;
+  }
+  tel.crash = state.crashT > 0;
+
   const throttle = clamp01(input.throttle);
   const brake = clamp01(input.brake);
   const steerTarget = clamp(input.steer, -1, 1);
@@ -118,16 +152,9 @@ export function stepVehicle(state, input, dt, adapter) {
 
   // --- 3. terrain at the current position ------------------------------
   const g0 = adapter.ground(state.x, state.z);
-  const mu = g0.mu;
+  // wall wobble shakes the kart's confidence: a little grip goes missing
+  const mu = g0.mu * wobGrip;
   tel.mu = mu;
-
-  // --- 3b. boost pads: entering a zone arms a timed push ----------------
-  // (the pad re-arms only after the car leaves and re-enters the zone)
-  if (typeof adapter.boost === 'function') {
-    const inside = adapter.boost(state.x, state.z) === true;
-    if (inside && !state._boostInside) state.boostTime = Math.max(state.boostTime, BO.duration);
-    state._boostInside = inside;
-  }
 
   // --- 4. tire loads: static + longitudinal transfer + downforce -------
   const m = V.mass;
@@ -221,24 +248,14 @@ export function stepVehicle(state, input, dt, adapter) {
   tel.FyF = FyF;
   tel.FyR = FyRraw;
 
-  // Non-tire longitudinal forces: drag + rolling resistance (+ boost push).
+  // Non-tire longitudinal forces: drag + rolling resistance.
   const dragF = -Math.sign(v) * 0.5 * AE.rho * AERO.dragArea * v2;
   const rollF = state.onGround
     ? -Math.sign(v) * PHYSICS.rolling.crr * (FzF + FzR) * smoothZero(v, 0.6)
     : 0;
-  let boostF = 0;
-  if (state.boostTime > 0) {
-    state.boostTime -= dt;
-    const capSpeed = SIM.reportSpeedCap * BO.speedFactorCap * 0.92;
-    const fade = v < capSpeed ? 1 : Math.max(0, 1 - (v - capSpeed) / 12);
-    boostF = BO.force * fade;
-    tel.boost = true;
-  } else {
-    tel.boost = false;
-  }
   tel.drag = dragF;
 
-  const FxTotal = FxR + FxFbody + dragF + rollF + boostF;
+  const FxTotal = FxR + FxFbody + dragF + rollF;
   const FyTotal = FyF + FyRraw;
   const ax = FxTotal / m;
   const ay = FyTotal / m;
@@ -294,11 +311,20 @@ export function stepVehicle(state, input, dt, adapter) {
     } else if (Math.abs(state.vx) < 0.25 && throttle === 0 && reverseF === 0) {
       state.vx *= 0.7; state.vy *= 0.6; state.r *= 0.7;
     }
+    // A crashed kart slides to a stop: the mangled body is its own brake.
+    if (state.crashT > 0) {
+      state.vx *= Math.exp(-2.0 * dt);
+      state.vy *= Math.exp(-2.5 * dt);
+    }
   } else {
     // Airborne: tires unloaded, yaw momentum decays slightly, gravity acts.
     state.vx += (ax + state.r * state.vy * 0) * dt;
     state.vy *= Math.exp(-0.4 * dt);
-    state.r += (AIR_STEER * steerTarget * 0.4 - state.r * AB.yawDamp) * dt;
+    if (state.crashT > 0) {
+      state.r *= Math.exp(-0.3 * dt); // tumbling: the spin slowly bleeds
+    } else {
+      state.r += (AIR_STEER * steerTarget * 0.4 - state.r * AB.yawDamp) * dt;
+    }
     state.vx += 0; // drag already inside ax
   }
 
@@ -352,7 +378,7 @@ export function stepVehicle(state, input, dt, adapter) {
       state.y = g1.y;
       state.vyUp = vyGround;
     } else {
-      // The ground falls away faster than gravity (ramp crest): LAUNCH.
+      // The ground falls away faster than gravity (a crest): LAUNCH.
       state.onGround = false;
       state.y = yBall;
       state.vyUp = vyBall > 0 ? vyBall : state.vyUp - G * dt;

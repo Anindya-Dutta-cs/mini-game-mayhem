@@ -7,8 +7,8 @@
 //   5  steering at high speed (understeer)   6  normal cornering load
 //   7  understeer tendency (front axle first)
 //   8  oversteer via handbrake (drift)       9  countersteer during drift
-//   10 releasing the drift (smooth recovery) 11 ramps / airborne / landing
-//   12 boost pads (impulse + no re-trigger while inside)
+//   10 releasing the drift (smooth recovery) 11 head-on wall crash (flip + tumble)
+//   12 wall skim (balance loss, NOT a dead stop)
 //   13 ordered checkpoint / lap validation (incl. cheating attempts)
 //   14 power/force sanity (no velocity teleports, forces stay bounded)
 import { createVehicleState, stepVehicle, speedKmh, maxSteerAt, gearAndRpm } from '../client/js/racing/VehiclePhysics.js';
@@ -169,86 +169,104 @@ console.log('Grand Prix physics tests:\n');
   check(Math.abs(betaEnd) < 0.18, `long release converges to aligned (beta=${((betaEnd * 180) / Math.PI).toFixed(0)} deg)`, 'drift');
 }
 
-/* 11. ramps: airborne trajectory, landing */
+/* 11. head-on wall crash: flip, tumble, scrub, recover */
 {
   const track = new TrackMath(getTrackDef('aurora-bay'));
   const adapter = makeTrackAdapter(track);
-  const ramp = track.def.ramps[1]; // the main launch ramp
-  const sStart = ramp.s * track.length + 6; // just before the ramp face
-  const f = track.sampleAt(track.toAbsS(sStart));
-  const s = createVehicleState({ x: f.x, z: f.z, yaw: Math.atan2(f.tz, f.tx) });
+  // on the start straight: aim straight at the right-hand barrier
+  const f = track.sampleAt(track.toAbsS(60));
+  const yawToWall = Math.atan2(-f.nz, -f.nx);
+  const s = createVehicleState({ x: f.x, z: f.z, yaw: yawToWall });
   s.frozen = false;
-  s.vx = 42;
-  const y0 = s.y;
-  let airTime = 0;
-  let peakY = 0;
-  let wasAir = false;
-  let teleported = false;
-  let prevX = s.x;
-  let landSpeedLoss = 0;
-  const vEnter = s.vx;
-  for (let i = 0; i < PHYSICS.sim.hz * 6; i++) {
-    const tel = stepVehicle(s, { throttle: 0.35, brake: 0, steer: 0, drift: 0 }, DT, adapter);
-    if (tel.airborne) { airTime += DT; wasAir = true; peakY = Math.max(peakY, s.y); }
-    if (Math.hypot(s.x - prevX) > 42 * DT * 2 + 3) teleported = true;
-    prevX = s.x;
-    if (wasAir && !tel.airborne && s.lastImpact > 0) landSpeedLoss = vEnter - s.vx;
+  s.vx = 38;
+  let crashed = false;
+  let airDuringCrash = false;
+  let spinPeak = 0;
+  let vImpact = 0;
+  let minVxDuringCrash = Infinity;
+  let recoveredAt = -1;
+  let noseClearance = Infinity;
+  for (let i = 0; i < PHYSICS.sim.hz * 4; i++) {
+    const wasCrashing = s.crashT > 0;
+    stepVehicle(s, { throttle: 1, brake: 0, steer: 0, drift: 0 }, DT, adapter);
+    if (s.crashT > 0) {
+      if (!wasCrashing) vImpact = 38; // the step that ate the wall
+      crashed = true;
+      spinPeak = Math.max(spinPeak, Math.abs(s.r));
+      if (!s.onGround) airDuringCrash = true;
+      minVxDuringCrash = Math.min(minVxDuringCrash, s.vx);
+    } else if (crashed && recoveredAt < 0) {
+      recoveredAt = i;
+    }
+    // no part of the body may tunnel through the barrier (hitbox holds)
+    const p = track.worldToTrack(s.x, s.z);
+    const lim = track.barrierLimitAt(track.toAbsS(p.s), p.lateral >= 0 ? 1 : -1);
+    noseClearance = Math.min(noseClearance, lim - Math.abs(p.lateral));
   }
-  check(wasAir, 'ramp launches the car airborne', 'ramp');
-  check(peakY > y0 + 1.2, `flight reaches height (peak +${(peakY - y0).toFixed(1)} m)`, 'ramp');
-  check(airTime > 0.3 && airTime < 3.5, `believable air time (${airTime.toFixed(2)} s)`, 'ramp');
-  check(!teleported, 'no teleport: the airborne trajectory is continuous', 'ramp');
-  check(s.onGround, 'car lands back on the ground', 'ramp');
-  check(landSpeedLoss >= -1, 'landing does not add speed', 'ramp');
-  // airborne tire forces are gone
-  {
-    const s2 = carAt(f.x, f.z, Math.atan2(f.tz, f.tx));
-    s2.vx = 40;
-    s2.onGround = false;
-    s2.y = track.heightAt(sStart, 0) + 3;
-    const tel = stepVehicle(s2, { throttle: 1, brake: 1, steer: 1, drift: 1 }, DT, adapter);
-    check(tel.downforce < 300, 'downforce is disabled while airborne', 'ramp');
-    const yaw0 = s2.yaw;
-    stepVehicle(s2, { throttle: 1, brake: 1, steer: 1, drift: 1 }, DT, adapter);
-    check(Math.abs(s2.yaw - yaw0) < 0.05, 'airborne tires produce (almost) no yaw', 'ramp');
-  }
+  check(crashed, 'a head-on wall slam triggers a crash', 'crash');
+  check(airDuringCrash, 'the crash throws the kart airborne (the flip)', 'crash');
+  check(spinPeak > 1.2, `the crashed kart tumbles (peak yaw rate ${spinPeak.toFixed(1)} rad/s)`, 'crash');
+  check(recoveredAt >= 0, 'control returns after the crash', 'crash');
+  check(minVxDuringCrash < vImpact * 0.5,
+    `the crash scrubs most of the speed (${(minVxDuringCrash * 3.6).toFixed(0)} km/h of ${(vImpact * 3.6).toFixed(0)})`, 'crash');
+  check(s.vx > minVxDuringCrash + 3, 'the kart drives off again after recovering', 'crash');
+  check(Number.isFinite(s.x) && Number.isFinite(s.y), 'the crash stays numerically stable', 'crash');
+  check(s.wallPulse >= PHYSICS.wall.crashSpeed, 'the crash reports a feedback pulse (sfx/shake)', 'crash');
+  check(noseClearance > -3.2, `the body hitbox holds inside the wall zone (margin ${noseClearance.toFixed(1)} m)`, 'crash');
 }
 
-/* 12. boost pads */
+/* 12. wall skim: the kart loses balance, not its speed */
 {
   const track = new TrackMath(getTrackDef('aurora-bay'));
   const adapter = makeTrackAdapter(track);
-  const boost = track.def.boosts[0];
-  const sBoost = boost.s * track.length;
-  const f = track.sampleAt(track.toAbsS(sBoost + boost.len / 2));
-  const s = createVehicleState({ x: f.x, z: f.z, yaw: Math.atan2(f.tz, f.tx) });
-  s.frozen = false;
-  s.vx = 30;
-  const vBefore = s.vx;
-  // entering the zone arms the boost
-  let sawBoost = false;
-  for (let i = 0; i < PHYSICS.sim.hz * 1.2; i++) {
-    stepVehicle(s, { throttle: 0, brake: 0, steer: 0, drift: 0 }, DT, adapter);
-    if (s.boostTime > 0) sawBoost = true;
-  }
-  check(sawBoost, 'driving over a pad triggers the boost', 'boost');
-  check(s.vx > vBefore + 2, `boost adds real speed (${((s.vx - vBefore) * 3.6).toFixed(0)} km/h)`, 'boost');
-  // staying inside the zone does not re-trigger
-  const s2 = createVehicleState({ x: f.x, z: f.z, yaw: Math.atan2(f.tz, f.tx) });
-  s2.frozen = false;
-  s2.vx = 5; // slow so it stays inside the zone
-  let triggers = 0;
-  let armed = true;
-  for (let i = 0; i < PHYSICS.sim.hz * 1.5; i++) {
-    const before = s2.boostTime;
-    stepVehicle(s2, { throttle: 0.4, brake: 0, steer: 0, drift: 0 }, DT, adapter);
-    if (s2.boostTime > (before > 0 ? before - DT : 0) && s2.boostTime >= PHYSICS.boost.duration - 3 * DT && armed) {
-      triggers++;
-      armed = false;
+  // start close to the right-hand wall on the STRAIGHTEST stretch of the
+  // circuit (so only the shallow heading offset drives the approach),
+  // heading angled a touch into it: a shallow skim, then correct away
+  let bestI = 0;
+  let bestCurv = Infinity;
+  for (let i = 0; i < track.samples.length; i++) {
+    let c = 0;
+    for (let k = -10; k <= 10; k++) {
+      c = Math.max(c, track.samples[(i + k + track.samples.length) % track.samples.length].curv);
     }
-    if (s2.boostTime <= 0) armed = true;
+    if (c < bestCurv) { bestCurv = c; bestI = i; }
   }
-  check(triggers === 1, `no re-trigger while inside the zone (triggers=${triggers})`, 'boost');
+  const f = track.samples[bestI];
+  const s = createVehicleState({
+    x: f.x + f.nx * -10.2,
+    z: f.z + f.nz * -10.2,
+    yaw: Math.atan2(f.tz, f.tx) - 0.06,
+  });
+  s.frozen = false;
+  s.vx = 42;
+  let vxAtContact = 0;
+  let minVx = Infinity;
+  let touched = false;
+  let wobbled = false;
+  let everCrashed = false;
+  let contactStep = -1;
+  for (let i = 0; i < PHYSICS.sim.hz * 5; i++) {
+    // straight until first contact, then steer away from the wall (physics + = left)
+    const steer = touched ? 0.25 : 0;
+    stepVehicle(s, { throttle: 1, brake: 0, steer, drift: 0 }, DT, adapter);
+    if (s.wallPulse > 0 && !touched) {
+      touched = true;
+      vxAtContact = s.vx;
+      contactStep = i;
+    }
+    s.wallPulse = 0;
+    if (s.wobT > 0) wobbled = true;
+    if (s.crashT > 0) everCrashed = true;
+    if (touched && i < contactStep + PHYSICS.sim.hz * 1.5) {
+      minVx = Math.min(minVx, s.vx);
+    }
+  }
+  check(touched, 'the kart reaches the barrier', 'skim');
+  check(wobbled, 'a skim makes the kart lose balance (wobble state)', 'skim');
+  check(!everCrashed, 'a shallow skim must NOT trigger the crash flip', 'skim');
+  check(minVx > vxAtContact * 0.7,
+    `the skim keeps its momentum (min ${minVx.toFixed(1)} of ${vxAtContact.toFixed(1)} m/s) - no dead stop`, 'skim');
+  check(Number.isFinite(s.vx) && Number.isFinite(s.r), 'the skim stays numerically stable', 'skim');
 }
 
 /* 13. lap validation: order, skipping, backwards, off-track cuts */

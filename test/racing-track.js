@@ -6,9 +6,10 @@
 //   2. lap length is in a sane range,
 //   3. checkpoints are ordered and never sit on top of each other,
 //   4. the start grid lies on straight, flat track ahead of the finish line,
-//   5. ramps and boost pads exist and sit on the track,
+//   5. the barrier limits are smooth, fold-free and never block the road,
 //   6. worldToTrack() round-trips positions sampled along the centreline,
 //   7. surface classification works (asphalt / kerb / grass).
+//   8. the barrier walls (both sides) never self-intersect or gap.
 import { TRACKS } from '../client/js/racing/TrackData.js';
 import { TrackMath } from '../client/js/racing/TrackMath.js';
 import { RACE } from '../client/js/racing/physicsConfig.js';
@@ -69,6 +70,7 @@ console.log('Track integrity:');
 for (const def of TRACKS) {
   console.log(`\n${def.name} (${def.id})`);
   const track = new TrackMath(def);
+  const N = track.samples.length;
 
   // 1. self-intersection + corridor clearance
   const clash = selfIntersects(track);
@@ -98,14 +100,37 @@ for (const def of TRACKS) {
     check(f.s > track.length - 120 || f.s < 5, `grid slot ${i} just before the line`);
   }
 
-  // 5. ramps + boosts exist and map onto the track
-  check((def.ramps || []).length >= 1, 'at least one ramp');
-  check((def.boosts || []).length >= 2, 'at least two boost pads');
-  for (const r of def.ramps || []) {
-    check(r.height > 0.5 && r.height < 6 && r.len > 10, `ramp geometry sane (${r.height}m/${r.len}m)`);
-    const h = track.rampHeight(r.s * track.length + 1, 0);
-    check(h > 0, 'ramp rises');
-    check(track.rampHeight(r.s * track.length + r.len + 0.5, 0) === 0, 'ramp drops after the crest');
+  // 5. barrier limits: complete, smooth, fold-free, never blocking the road
+  for (const side of [1, -1]) {
+    const arr = side > 0 ? track.barrierLeft : track.barrierRight;
+    check(arr.length === N, `barrier limit array complete (side ${side})`);
+    const half = def.width / 2;
+    let worstKink = 0;
+    for (let i = 0; i < N; i++) {
+      // The tightest corners (radius < the road half-width) FORCE the inner
+      // wall to funnel slightly over the asphalt edge - the alternative is a
+      // wall that folds through the hairpin. Never more than 1.1 m in, and
+      // the road narrows there itself (the generator's apex clamp).
+      check(arr[i] >= half - 1.1, `barrier never cuts the racing line (side ${side}, i=${i}, d=${arr[i].toFixed(1)})`);
+      check(arr[i] <= def.barrierLateral + 1e-6, `barrier never beyond the nominal line (side ${side}, i=${i})`);
+      // smoothness: the wall bends gently between consecutive samples
+      // (no zigzag bumps: the direction change between segments stays small)
+      const a = wallPoint(track, arr, i, side);
+      const b = wallPoint(track, arr, (i + 1) % N, side);
+      const c = wallPoint(track, arr, (i + 2) % N, side);
+      const v1x = b.x - a.x, v1z = b.z - a.z;
+      const v2x = c.x - b.x, v2z = c.z - b.z;
+      const l1 = Math.hypot(v1x, v1z) || 1;
+      const l2 = Math.hypot(v2x, v2z) || 1;
+      const ang = Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1z * v2z) / (l1 * l2))));
+      if (ang > worstKink) worstKink = ang;
+    }
+    check(worstKink < 0.5, `barrier is smooth, no bumps (side ${side}, worst kink ${(worstKink * 180 / Math.PI).toFixed(1)} deg)`);
+    // the wall never self-intersects (a fold through a hairpin would)
+    const wall = [];
+    for (let i = 0; i < N; i++) wall.push(wallPoint(track, arr, i, side));
+    const clashW = selfIntersects({ samples: wall, def: { width: 1 } });
+    check(!clashW, `barrier never folds or crosses itself (side ${side}, near s=${clashW && clashW.at.s.toFixed(0)})`);
   }
 
   // 6. worldToTrack round-trip along the whole centreline
@@ -125,6 +150,16 @@ for (const def of TRACKS) {
   check(track.surfaceAt(10, 0) === 'asphalt', 'centre is asphalt');
   check(track.surfaceAt(10, def.width / 2 + 0.5) === 'kerb', 'edge is kerb');
   check(track.surfaceAt(10, def.width / 2 + 5) === 'grass', 'far out is grass');
+}
+
+/** A barrier wall point at sample i for the given side (+1 left / -1 right). */
+function wallPoint(track, limit, i, side) {
+  const sm = track.samples[i % track.samples.length];
+  return {
+    s: sm.s,
+    x: sm.x + sm.nx * limit[i % limit.length] * side,
+    z: sm.z + sm.nz * limit[i % limit.length] * side,
+  };
 }
 
 console.log(failures ? `\n${failures} TRACK CHECK(S) FAILED` : '\nAll track checks passed.');

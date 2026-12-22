@@ -106,7 +106,6 @@ export class VehicleController {
       gear,
       rpm,
       drifting: s.driftGrip < 0.9 && this.input.drift > 0.5,
-      boosting: s.boostTime > 0,
       brakeGlow: this.input.brake > 0.2 && s.vx > 1,
     };
   }
@@ -122,7 +121,6 @@ export class VehicleController {
       vx: +s.vx.toFixed(2),
       vz: +s.vy.toFixed(2),
       dr: this.input.drift > 0.5 ? 1 : 0,
-      bo: s.boostTime > 0 ? 1 : 0,
       ai: s.onGround ? 0 : 1,
     };
   }

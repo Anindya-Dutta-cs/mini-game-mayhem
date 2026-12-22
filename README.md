@@ -96,7 +96,7 @@ scripts/check.js        Repo-wide syntax check
 ## Protocol (Socket.IO Events)
 
 | Direction | Event | Description |
-| --- | --- | --- |
+| --- | --- |
 | C→S | `join` (implicit, registers on connect) | Server sends the `registry` game list |
 | C→S | `lobby:list` / `lobby:create` / `lobby:join` / `lobby:leave` | Lobby CRUD (results returned via ack) |
 | C→S | `lobby:start` / `lobby:kick` | Host starts the session / removes a player |

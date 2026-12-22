@@ -61,7 +61,7 @@ export const PHYSICS = {
     frontalArea: 1.5,   // frontal area A [m^2]
     // Downforce: F = 0.5 * rho * Cl * A * v^2, added to the axle loads.
     downforceCl: 3.1,   // lift (negative lift) coefficient Cl [-]
-    aeroBalanceFront: 0.42, // fraction of downforce on the front axle [0..1]
+    aeroBalanceFront: 0.42, // fraction of downforce on the front axle [-]
     airborneDownforce: 0.02, // downforce multiplier while airborne [-]
   },
 
@@ -122,7 +122,7 @@ export const PHYSICS = {
     slideScrub: 0.28,       // forward speed scrub while sliding [1/s]
   },
 
-  // ---- airborne (ramps / jumps) ------------------------------------------------
+  // ---- airborne (crash flips / landings) ----------------------------------------
   airborne: {
     gravity: 9.81,          // [m/s^2]
     yawDamp: 1.6,           // yaw rate decay while airborne [1/s]
@@ -131,20 +131,26 @@ export const PHYSICS = {
     landSpeedLossMax: 0.30,  // fraction of speed lost on the hardest landing [-]
   },
 
-  // ---- speed boost pads ---------------------------------------------------------
-  boost: {
-    force: 8200,            // additional forward force while boosting [N]
-    duration: 1.6,          // boost duration after entering a pad [s]
-    speedFactorCap: 1.10,   // boost force fades out above cap * top speed [-]
-  },
-
-  // ---- surfaces & walls ----------------------------------------------------------
-  surface: {
-    kerbWidth: 1.7,         // rumble strip width beyond the asphalt [m]
-    barrierLateral: 12.5,   // |lateral| of the barrier wall [m]
-    carHalfWidth: 0.95,     // half car width for wall collision [m]
-    wallSpeedLoss: 0.72,    // speed multiplier after hitting a wall [-]
-    wallLatLoss: 0.35,      // lateral velocity multiplier after a wall hit [-]
+  // ---- walls & barriers ----------------------------------------------------------
+  // The whole kart is a hitbox of body sample points; contacts resolve as
+  // rigid-body impulses at the deepest point. Light skims wobble the kart
+  // (it loses balance, not its speed); head-on slams crash it into a flip.
+  wall: {
+    margin: 0.12,           // clearance kept between the kart body and the barrier [m]
+    restitution: 0.38,       // normal bounce on a wall impact [-]
+    scrapeLoss: 0.045,      // tangential speed fraction lost per second while grinding [-/s]
+    skimSpeedLoss: 0.05,    // one-time forward speed loss on a skim (severity-scaled) [-]
+    crashSpeed: 12.0,       // closing speed that counts as a crashing slam [m/s]
+    crashFrontal: 0.65,     // how nose-on the hit must be for the flip (fwd . into-wall) [-]
+    crashSpeedKeep: 0.22,   // forward speed kept through a crash [-]
+    crashSpin: 2.6,         // tumble yaw rate [rad/s]
+    crashDuration: 1.15,    // time the kart stays crashed / tumbling [s]
+    crashPop: 3.2,          // vertical pop that throws the kart into the flip [m/s]
+    crashCooldown: 0.9,     // no second crash trigger within this window [s]
+    wobbleMin: 0.45,        // closing speed where a skim starts to wobble [m/s]
+    wobbleMax: 8.0,         // closing speed mapping to full wobble amplitude [m/s]
+    wobbleDuration: 0.9,   // base balance-loss duration [s]
+    wobbleGripLoss: 0.22,   // grip reduction at full wobble [-]
   },
 
   // ---- cosmetic gearbox (display only, physics stay gear-independent) -----------

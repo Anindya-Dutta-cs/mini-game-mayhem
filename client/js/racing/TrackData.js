@@ -5,9 +5,9 @@
 // described as closed Catmull-Rom control point loops:
 //   points: [x, z, elevation] in metres (z is north, elevation is up)
 //   finishS: fraction of the loop length where the start/finish line sits
-//   ramps:  launch ramps (rising wedge, then the ground falls away)
-//   boosts: speed boost pad zones
 //   checkpoints are generated evenly between finish-line crossings.
+//   Barrier distances are derived from the geometry (see TrackMath) so the
+//   walls stay smooth and fold-free through the tightest corners.
 //
 // Shared module (client + server): no platform specific imports.
 // =============================================================================
@@ -60,23 +60,12 @@ export const TRACKS = [
       [-160, -64, 1.2],
       [-157, -75, 0.5],
     ],
-    ramps: [
-      // small kicker on the start straight
-      { s: 0.175, len: 22, height: 1.8, halfWidth: 4.2, lat: 0 },
-      // main launch ramp on the mid-east descent
-      { s: 0.53, len: 30, height: 3.2, halfWidth: 4.6, lat: 0 },
-    ],
-    boosts: [
-      { s: 0.125, len: 9, halfWidth: 4.0, lat: 0 },
-      { s: 0.40, len: 9, halfWidth: 4.0, lat: 0 },
-      { s: 0.78, len: 9, halfWidth: 4.0, lat: 0 },
-    ],
     decor: { trees: 60, stands: 4 },
   },
   {
     id: 'vulcan-ridge',
     name: 'Vulcan Ridge Loop',
-    tagline: 'Technical esses, a ridge-line leap and a stadium hairpin',
+    tagline: 'Technical esses, a ridge climb and a stadium hairpin',
     color: 0xff8c42,
     width: 13,
     kerbWidth: 1.7,
@@ -116,17 +105,6 @@ export const TRACKS = [
       [-146, -42, 1.6],
       [-156, -60, 0.8],
       [-148, -78, 0],
-    ],
-    ramps: [
-      // kicker on the esses exit
-      { s: 0.34, len: 20, height: 1.6, halfWidth: 4.2, lat: 0 },
-      // the big ridge-line leap
-      { s: 0.585, len: 36, height: 3.0, halfWidth: 4.8, lat: 0 },
-    ],
-    boosts: [
-      { s: 0.135, len: 9, halfWidth: 4.0, lat: 0 },
-      { s: 0.50, len: 9, halfWidth: 4.0, lat: 0 },
-      { s: 0.90, len: 9, halfWidth: 4.0, lat: 0 },
     ],
     decor: { trees: 80, stands: 5 },
   },

@@ -4,11 +4,16 @@
 // Turns a TrackData definition into a uniformly resampled arc-length
 // parameterised centreline with:
 //   - sampleAt(s)        position/tangent frame at distance s
-//   - worldToTrack(x, z) nearest centreline projection via a spatial grid
+//   - worldToTrack(x, z) nearest centreline projection (continuous across
+//                        samples - no per-sample stairsteps) via a spatial grid
 //                        -> { s (relative to the finish line), lateral, y }
-//   - heightAt(s, lat)   ground height incl. ramp wedges
+//   - heightAt(s, lat)   ground height (the circuit elevation profile)
 //   - surfaceAt(s, lat)  'asphalt' | 'kerb' | 'grass'
-//   - boostAt(s, lat)    boost pad zone or null
+//   - barrierLeft/Right + barrierLimitAt(s, side)
+//                        smooth per-side barrier distance. The inside of every
+//                        corner pulls in below the centreline radius so the
+//                        offset wall can never fold through a hairpin - the
+//                        barrier has no gaps, notches or bumps anywhere.
 //   - checkpoint s values for ordered validation
 //
 // s values are "race distance": 0 at the start/finish line, growing in the
@@ -20,17 +25,13 @@ import { PHYSICS, RACE } from './physicsConfig.js';
 
 const SEG_SAMPLES = 22; // dense samples per control-point segment
 
-function smoothstep(t) {
-  t = Math.max(0, Math.min(1, t));
-  return t * t * (3 - 2 * t);
-}
-
 export class TrackMath {
   /** @param {object} def a TRACKS entry from TrackData.js */
   constructor(def) {
     this.def = def;
     this.buildCurve();
     this.buildGrid();
+    this.buildBarriers();
     this.buildCheckpoints();
   }
 
@@ -184,55 +185,136 @@ export class TrackMath {
   }
 
   /**
-   * Project a world position onto the circuit.
+   * Project a world position onto the circuit. Continuous across samples:
+   * the point is projected onto the actual centreline SEGMENT, so s and
+   * lateral are smooth (no 1.2 m stairsteps while grinding along a wall).
    * @returns {{s:number, lateral:number, y:number, curv:number, idx:number}}
    *          s is race distance (0 at the finish line).
    */
   worldToTrack(x, z) {
+    const N = this.samples.length;
     const idx = this.nearestSample(x, z);
-    const sm = this.samples[idx];
-    const dx = x - sm.x;
-    const dz = z - sm.z;
-    const lateral = dx * sm.nx + dz * sm.nz;
-    const along = dx * sm.tx + dz * sm.tz;
-    const s = this.toRaceS(sm.s + along);
-    return { s, lateral, y: sm.y, curv: sm.curv, idx };
+    // Project onto the two segments adjacent to the nearest sample.
+    let best = null;
+    for (const i0 of [(idx - 1 + N) % N, idx]) {
+      const a = this.samples[i0];
+      const b = this.samples[(i0 + 1) % N];
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const l2 = abx * abx + abz * abz;
+      if (l2 < 1e-9) continue;
+      let t = ((x - a.x) * abx + (z - a.z) * abz) / l2;
+      t = Math.max(0, Math.min(1, t));
+      const qx = a.x + abx * t;
+      const qz = a.z + abz * t;
+      const d2 = (x - qx) * (x - qx) + (z - qz) * (z - qz);
+      if (!best || d2 < best.d2) best = { a, b, t, d2 };
+    }
+    const { a, b, t } = best;
+    // interpolated normal (renormalised - adjacent normals differ on corners)
+    let nx = a.nx + (b.nx - a.nx) * t;
+    let nz = a.nz + (b.nz - a.nz) * t;
+    const nl = Math.hypot(nx, nz) || 1;
+    nx /= nl;
+    nz /= nl;
+    const lateral = (x - (a.x + (b.x - a.x) * t)) * nx + (z - (a.z + (b.z - a.z) * t)) * nz;
+    const s = this.toRaceS(a.s + t * this.sStep);
+    return {
+      s,
+      lateral,
+      y: a.y + (b.y - a.y) * t,
+      curv: a.curv + (b.curv - a.curv) * t,
+      idx,
+    };
   }
 
   /* ------------------------------------------------ ground + surfaces */
 
-  /** Ground height at race s and lateral offset (ramps included). */
+  /** Ground height at race s (the circuit elevation profile, same across
+   *  the road width). The lateral parameter is kept for API compatibility. */
   heightAt(s, lateral) {
-    const base = this.sampleAt(this.toAbsS(s)).y;
-    return base + this.rampHeight(s, lateral);
+    void lateral;
+    return this.sampleAt(this.toAbsS(s)).y;
   }
 
-  /** Additional height from launch ramps (rising wedge then a drop-off). */
-  rampHeight(s, lateral) {
-    const ramps = this.def.ramps || [];
-    for (const r of ramps) {
-      const u = s - r.s * this.length;
-      if (u < -4 || u > r.len) continue;
-      const half = r.halfWidth || 4;
-      const dl = Math.abs(lateral - (r.lat || 0));
-      if (dl > half) continue;
-      // Feather the outer 1.2 m of each side so the height never steps.
-      const edge = Math.min(1, (half - dl) / 1.2);
-      const rise = r.len * 0.72;
-      if (u <= rise) return r.height * smoothstep(u / rise) * edge;
-      return 0; // past the crest: the ground falls away -> launch
-    }
-    return 0;
+  /** Barrier distance from the centreline at absolute spline distance s.
+   *  side: +1 = left of travel, -1 = right of travel. Interpolated, so the
+   *  limit the physics clamps against is exactly as smooth as the mesh. */
+  barrierLimitAt(absS, side) {
+    const N = this.samples.length;
+    const f = this.wrap(absS) / this.sStep;
+    const i = Math.floor(f) % N;
+    const j = (i + 1) % N;
+    const t = f - Math.floor(f);
+    const arr = side >= 0 ? this.barrierLeft : this.barrierRight;
+    return arr[i] + (arr[j] - arr[i]) * t;
   }
 
-  /** True when the position is on a ramp's rising face (for visuals). */
-  onRampFace(s, lateral) {
-    const ramps = this.def.ramps || [];
-    for (const r of ramps) {
-      const u = s - r.s * this.length;
-      if (u >= 0 && u <= r.len * 0.72 && Math.abs(lateral - (r.lat || 0)) <= (r.halfWidth || 4)) return true;
+  /** Smooth fold-free barrier limits for both sides (taut string under a
+   *  curvature ceiling). See the block comment inside for the reasoning. */
+  buildBarriers() {
+    const N = this.samples.length;
+    const def = this.def;
+    const B = def.barrierLateral;
+    const half = def.width / 2;
+
+    // 1. Eroded corner radius: the windowed MINIMUM of the local radius.
+    //    Single-sample curvature spikes (the spline wobbles on the esses)
+    //    cannot punch notches into the wall, and real dips widen into clean
+    //    plateaus that a smooth wall can follow.
+    const W = 3;
+    const rEff = new Array(N);
+    for (let i = 0; i < N; i++) {
+      let m = Infinity;
+      for (let k = -W; k <= W; k++) {
+        const r = 1 / Math.max(this.samples[(i + k + N) % N].curv, 1e-6);
+        if (r < m) m = r;
+      }
+      rEff[i] = m;
     }
-    return false;
+
+    // 2. Inner-side ceiling: an offset band folds when its distance passes
+    //    the centreline radius, so the inner wall must pull in below the
+    //    (eroded) radius - but never inside the road's own apex narrowing.
+    const ceiling = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const roadHalf = Math.min(half, Math.max(2.2, rEff[i] - 0.5));
+      ceiling[i] = Math.min(B, Math.max(roadHalf + 0.2, rEff[i] - 0.35));
+    }
+
+    // 3. Turn side: +1 when the corner bends toward +normal (left of travel);
+    //    the pull-in only applies to the side that is the INSIDE of a corner.
+    const turn = new Array(N);
+    for (let i = 0; i < N; i++) {
+      const p = this.samples[(i - 3 + N) % N];
+      const q = this.samples[(i + 3) % N];
+      const sm = this.samples[i];
+      turn[i] = Math.sign((q.tx - p.tx) * sm.nx + (q.tz - p.tz) * sm.nz) || 1;
+    }
+
+    // 4. Taut string under the ceiling: relax each limit toward the straight
+    //    line between its neighbours, clamped to the ceiling, until it
+    //    converges. The result is the smoothest wall profile that still
+    //    cannot fold through a corner: straight walls meeting at clean
+    //    corners, with no dropped points, notches or zigzags anywhere.
+    const d = [new Array(N).fill(B), new Array(N).fill(B)];
+    const cap = [new Array(N), new Array(N)];
+    for (let i = 0; i < N; i++) {
+      cap[0][i] = turn[i] > 0 ? ceiling[i] : B; // left side
+      cap[1][i] = turn[i] < 0 ? ceiling[i] : B; // right side
+    }
+    for (let it = 0; it < 400; it++) {
+      for (let s = 0; s < 2; s++) {
+        const arr = d[s];
+        const c = cap[s];
+        for (let i = 0; i < N; i++) {
+          const lap = 0.5 * (arr[(i - 1 + N) % N] + arr[(i + 1) % N]);
+          arr[i] = lap < c[i] ? lap : c[i];
+        }
+      }
+    }
+    this.barrierLeft = d[0];
+    this.barrierRight = d[1];
   }
 
   surfaceAt(s, lateral) {
@@ -249,15 +331,6 @@ export class TrackMath {
     if (surface === 'kerb') return T.muKerb / T.muRoad;
     if (surface === 'grass') return T.muGrass / T.muRoad;
     return 1;
-  }
-
-  boostAt(s, lateral) {
-    const boosts = this.def.boosts || [];
-    for (const b of boosts) {
-      const u = s - b.s * this.length;
-      if (u >= 0 && u <= b.len && Math.abs(lateral - (b.lat || 0)) <= (b.halfWidth || 4)) return b;
-    }
-    return null;
   }
 
   /* ------------------------------------------------ checkpoints + grid */
@@ -302,7 +375,6 @@ function defPoints(def) {
 function cellKey(cx, cz) {
   return cx + ',' + cz;
 }
-
 /**
  * Centripetal Catmull-Rom spline between p1 and p2 (t in [0,1]).
  * Centripetal parameterisation avoids cusps, loops and kinks with uneven

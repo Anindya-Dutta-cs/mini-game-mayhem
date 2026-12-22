@@ -4,8 +4,6 @@ import * as sumo from './sumo-arena.js';
 import * as lava from './floor-is-lava.js';
 import * as bomb from './bomb-tag.js';
 import * as coins from './coin-rush.js';
-import * as laser from './laser-grid.js';
-import * as color from './color-crash.js';
 import * as maze from './maze-dash.js';
 import * as snow from './snowball-splat.js';
 
@@ -14,8 +12,6 @@ const VISUALS = {
   'floor-is-lava': lava,
   'bomb-tag': bomb,
   'coin-rush': coins,
-  'laser-grid': laser,
-  'color-crash': color,
   'maze-dash': maze,
   'snowball-splat': snow,
 };

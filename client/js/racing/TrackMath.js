@@ -340,4 +340,3 @@ function dist2(a, b) {
   const dz = a.z - b.z;
   return dx * dx + dz * dz;
 }
-

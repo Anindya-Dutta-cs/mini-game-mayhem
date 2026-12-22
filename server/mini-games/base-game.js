@@ -30,6 +30,7 @@ export class BaseGame {
     // lobby-wide one-shot events (e.g. sumo's game:push impact feedback).
     // MGM_TIME_SCALE shrinks every duration (0.12 => great for CI and demos).
     const scale = parseFloat(process.env.MGM_TIME_SCALE || '1') || 1;
+    this.timeScale = scale; // games scale their own internal timers with this
     this.timeLeft = (this.constructor.duration || 60) * scale;
     this.elim = []; // elimination order, first out first
   }

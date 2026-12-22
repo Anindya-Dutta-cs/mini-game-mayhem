@@ -1,0 +1,162 @@
+// =============================================================================
+// VehicleController - keyboard input + fixed-timestep physics driver.
+//
+// Responsibilities:
+//  - read W A S D / arrows / SPACE from the shared scene key set and smooth
+//    them (progressive throttle, rate-limited steering, drift ramp)
+//  - advance the simulation on a FIXED timestep (120 Hz) with an accumulator,
+//    so physics is frame-rate independent (max 8 substeps per frame)
+//  - keep previous/current physics states so rendering can INTERPOLATE
+//    between them (no jitter at any refresh rate)
+//
+// Client-only module.
+// =============================================================================
+import { PHYSICS } from './physicsConfig.js';
+import { createVehicleState, stepVehicle, gearAndRpm, speedKmh } from './VehiclePhysics.js';
+
+const H = 1 / PHYSICS.sim.hz;
+
+export class VehicleController {
+  /** @param {object} adapter physics terrain adapter (TrackAdapter) */
+  constructor(adapter, spawn) {
+    this.adapter = adapter;
+    this.state = createVehicleState(spawn);
+    this.prev = { x: spawn.x, z: spawn.z, y: this.state.y, yaw: spawn.yaw };
+    this.acc = 0;
+    this.substeps = 0;
+    this.input = { throttle: 0, brake: 0, steer: 0, drift: 0 };
+    this.frozen = true;
+    this.finished = false;
+  }
+
+  /** Read the shared key set (W/A/S/D + arrows + space). */
+  readKeys(keys) {
+    const up = keys.has('KeyW') || keys.has('ArrowUp');
+    const down = keys.has('KeyS') || keys.has('ArrowDown');
+    const left = keys.has('KeyA') || keys.has('ArrowLeft');
+    right = keys.has('KeyD') || keys.has('ArrowRight');
+    const drift = keys.has('Space');
+
+    // Opposite keys cancel out (no unstable multi-press behaviour).
+    const steerTarget = (left && !right) ? 1 : (right && !left) ? -1 : 0;
+
+    // Progressive throttle: ramping up slightly slower than it falls.
+    const thTarget = up ? 1 : 0;
+    const brTarget = down ? 1 : 0;
+    this.input.throttle = approach(this.input.throttle, thTarget, 2.8, 5.5, this._dt);
+    this.input.brake = approach(this.input.brake, brTarget, 9, 9, this._dt);
+    this.input.steer = approach(this.input.steer, steerTarget, 5.5, 8, this._dt);
+    this.input.drift = approach(this.input.drift, drift ? 1 : 0, 12, 5, this._dt);
+  }
+
+  /**
+   * Advance the accumulator by one rendered frame (dt seconds).
+   * @returns {number} substeps consumed (for the debug overlay)
+   */
+  frame(dt, keys) {
+    this._dt = Math.min(dt, PHYSICS.sim.maxFrameDt);
+    this.readKeys(keys);
+    // The physics state carries the freeze flag (single source of truth).
+    this.state.frozen = this.frozen;
+    this.state.finished = this.finished;
+    const input = this.frozen || this.finished
+      ? { throttle: 0, brake: this.frozen ? 1 : 0, steer: 0, drift: 0 }
+      : this.input;
+    this.acc += this._dt;
+    let steps = 0;
+    this.substeps = 0;
+    while (this.acc >= H && steps < PHYSICS.sim.maxSubSteps) {
+      this.prev.x = this.state.x;
+      this.prev.z = this.state.z;
+      this.prev.y = this.state.y;
+      this.prev.yaw = this.state.yaw;
+      stepVehicle(this.state, input, H, this.adapter);
+      this.acc -= H;
+      steps++;
+      this.substeps++;
+    }
+    if (steps === PHYSICS.sim.maxSubSteps) this.acc = 0; // spiral-of-death guard
+    return steps;
+  }
+
+  /** Interpolated render pose between the last two physics steps. */
+  renderState() {
+    const a = Math.max(0, Math.min(1, this.acc / H));
+    const s = this.state;
+    return {
+      x: lerp(this.prev.x, s.x, a),
+      y: lerp(this.prev.y, s.y, a),
+      z: lerp(this.prev.z, s.z, a),
+      yaw: lerpAngle(this.prev.yaw, s.yaw, a),
+      state: s,
+    };
+  }
+
+  /** Display helpers. */
+  display() {
+    const s = this.state;
+    const { gear, rpm } = gearAndRpm(s.vx, s.vx < -0.4);
+    return {
+      kmh: speedKmh(s),
+      gear,
+      rpm,
+      drifting: s.driftGrip < 0.9 && this.input.drift > 0.5,
+      boosting: s.boostTime > 0,
+      brakeGlow: this.input.brake > 0.2 && s.vx > 1,
+    };
+  }
+
+  /** Network payload for the server (20 Hz). */
+  netState() {
+    const s = this.state;
+    return {
+      x: +s.x.toFixed(2),
+      y: +s.y.toFixed(2),
+      z: +s.z.toFixed(2),
+      yaw: +s.yaw.toFixed(3),
+      vx: +s.vx.toFixed(2),
+      vz: +s.vy.toFixed(2),
+      dr: this.input.drift > 0.5 ? 1 : 0,
+      bo: s.boostTime > 0 ? 1 : 0,
+      ai: s.onGround ? 0 : 1,
+    };
+  }
+
+  /** Server reconciliation: nudge/hard-snap the prediction toward the server. */
+  reconcile(server) {
+    if (!server || !Number.isFinite(server.x)) return;
+    const s = this.state;
+    const d = Math.hypot(server.x - s.x, server.z - s.z);
+    if (d > 25) {
+      // The server disagrees hard (wall clamp / correction): snap.
+      s.x = server.x;
+      s.z = server.z;
+      s.y = server.y || s.y;
+      s.yaw = server.yaw ?? s.yaw;
+      this.prev.x = s.x;
+      this.prev.z = s.z;
+    } else if (d > 3.5) {
+      // Soft correction: ease 10% of the error per update.
+      s.x += (server.x - s.x) * 0.1;
+      s.z += (server.z - s.z) * 0.1;
+    }
+  }
+}
+
+function approach(cur, target, upRate, downRate, dt) {
+  const rate = Math.abs(target) > Math.abs(cur) || Math.sign(target) !== Math.sign(cur) ? upRate : downRate;
+  const d = target - cur;
+  const step = Math.sign(d) * rate * (dt || 1 / 60);
+  return Math.abs(d) <= Math.abs(step) ? target : cur + step;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function lerpAngle(a, b, t) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}

@@ -19,6 +19,9 @@ const START_DELAY_MS = 5000;
 const FINAL_MS = 9000;
 const SPIN_TIMEOUT_MS = 15000;
 const HUB_RADIUS = 19.4;
+// TEMP(dev): min players to start a party session, lowered 2 -> 1 so a
+// lone host can start games while testing. Restore to 2 before release.
+const MIN_PLAYERS_TO_START = 1;
 
 export class RoundManager {
   constructor(io) {
@@ -150,7 +153,7 @@ export class RoundManager {
     if (!session) return cb && cb({ ok: false, error: 'Lobby not found.' });
     if (lobby.hostId !== socket.id) return cb && cb({ ok: false, error: 'Only the host can start the game.' });
     if (session.phase !== 'hub') return cb && cb({ ok: false, error: 'A game is already in progress.' });
-    if (lobby.players.size < 2) return cb && cb({ ok: false, error: 'At least 2 players are needed to start.' });
+    if (lobby.players.size < MIN_PLAYERS_TO_START) return cb && cb({ ok: false, error: `At least ${MIN_PLAYERS_TO_START} player(s) are needed to start.` });
 
     for (const p of lobby.players.values()) {
       p.score = 0;
@@ -231,8 +234,8 @@ export class RoundManager {
   startRound(session, index) {
     const { lobby } = session;
     const participants = [...lobby.players.values()].filter((p) => !p.spec);
-    if (participants.length < 2) {
-      this.sys(session, 'Fewer than 2 players — session over.');
+    if (participants.length < MIN_PLAYERS_TO_START) {
+      this.sys(session, `Not enough players — session over (${participants.length} left).`);
       return this.toHub(session);
     }
 

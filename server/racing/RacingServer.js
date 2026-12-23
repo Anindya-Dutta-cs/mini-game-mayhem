@@ -46,7 +46,7 @@ export class RacingServer {
         colorIndex: p.colorIndex,
         slot: i,
         x: slot.x, y: slot.y, z: slot.z, yaw: slot.yaw,
-        vx: 0, vz: 0, drift: 0, boost: 0, air: 0,
+        vx: 0, vz: 0, drift: 0, air: 0,
         s: slot.s, lateral: slot.lateral,
         tracker: new LapTracker(this.track.length, this.track.checkpointList()),
         finished: false,
@@ -85,7 +85,6 @@ export class RacingServer {
     car.vx = clean.vx;
     car.vz = clean.vz;
     car.drift = clean.drift;
-    car.boost = clean.boost;
     car.air = clean.air;
   }
 
@@ -191,7 +190,6 @@ export class RacingServer {
         best: Number.isFinite(c.bestLap) ? +c.bestLap.toFixed(2) : null,
         last: c.lastLap != null ? +c.lastLap.toFixed(2) : null,
         dr: c.drift,
-        bo: c.boost,
         ai: c.air,
       });
     }

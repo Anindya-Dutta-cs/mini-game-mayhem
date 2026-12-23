@@ -36,7 +36,7 @@ export const RACE_GAME_DEF = {
   id: 'grand-prix',
   name: 'Grand Prix',
   color: '#ff922b',
-  tagline: '5 laps of Formula-style racing — drifting, ramps and boost pads',
+  tagline: '5 laps of Formula-style racing — drifting, walls and hairpin courage',
 };
 
 export function gameClass(id) {

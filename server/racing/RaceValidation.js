@@ -14,7 +14,7 @@ const BOUND = 500; // world half-extent of any circuit [m]
 
 /**
  * Coerce a client car-state report into safe numbers.
- * @returns {{x,y,z,yaw,vx,vz,drift,boost,air}|null} null when unusable
+ * @returns {{x,y,z,yaw,vx,vz,drift,air}|null} null when unusable
  */
 export function sanitizeCarState(data) {
   if (!data || typeof data !== 'object') return null;
@@ -37,7 +37,6 @@ export function sanitizeCarState(data) {
     yaw: ((yawRaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2),
     vx, vz,
     drift: data.dr === 1 || data.dr === true ? 1 : 0,
-    boost: data.bo === 1 || data.bo === true ? 1 : 0,
     air: data.ai === 1 || data.ai === true ? 1 : 0,
   };
 }

@@ -5,10 +5,14 @@
 //
 // The VISUAL model is separate from the physics body: the car group is placed
 // by the racing controller; this module only animates parts (wheel spin,
-// steering, roll/pitch from g-forces, landing bounce, brake glow, boost
-// flames) and never feeds back into the simulation.
+// steering, roll/pitch from g-forces, landing bounce, brake glow, the wall-
+// skim wobble and the crash-tumble flip) and never feeds back into the
+// simulation.
 //
 // The model is built facing local +X (so mesh.rotation.y = -physicsYaw).
+// Local axes: +X nose, +Y up, +Z the car's LEFT (physics y). Therefore ROLL
+// (body lean in a corner) is rotation about X, and PITCH (nose up/down) is
+// rotation about Z.
 // Client-only module (imports THREE).
 // =============================================================================
 import * as THREE from 'three';
@@ -470,24 +474,11 @@ export function buildCar(colorHex) {
     wheels.push({ yawG, spinG, disc, front: w.front });
   }
 
-  // --- 10. Boost Flames (hidden unless boosting) ---
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.85 });
-  const flames = [];
-  for (const z of [0.14, -0.14]) {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.58, 10), flameMat);
-    flame.rotation.z = Math.PI / 2;
-    flame.position.set(-2.14, 0.36, z);
-    flame.visible = false;
-    group.add(flame);
-    flames.push(flame);
-  }
-
   return {
     group,
     roll,
     rainLight,
     wheels,
-    flames,
     textures: [liveryTex, sidewallTex],
     spin: 0,
     bounce: 0,
@@ -498,7 +489,8 @@ export function buildCar(colorHex) {
 /**
  * Animate one car from its (interpolated) driving state.
  * @param {object} parts   from buildCar()
- * @param {object} st      { vx, steer, tel, onGround, boostTime, lastImpact }
+ * @param {object} st      { vx, steer, tel, onGround, lastImpact,
+ *                           crashT/crashDur, wobT/wobDur/wobAmp/wobPhase }
  * @param {number} dt      frame delta [s]
  */
 export function updateVisual(parts, st, dt) {
@@ -512,15 +504,35 @@ export function updateVisual(parts, st, dt) {
     if (w.front) w.yawG.rotation.y = steerA;
     if (w.disc) w.disc.material.emissiveIntensity = st.brakeGlow ? 1.4 : 0;
   }
-  // chassis lean: roll from lateral force, pitch from accel/brake
+  // Chassis lean. ROLL = rotation about the forward axis (X), driven by the
+  // lateral g (the body leans away from the corner). PITCH = rotation about
+  // the lateral axis (Z): braking dips the nose, power lifts it.
   const ay = Math.max(-3.5, Math.min(3.5, (tel.ay || 0) / 9.81));
   const ax = Math.max(-4, Math.min(4, (tel.axSmooth ?? tel.ax ?? 0) / 9.81));
-  parts.roll.rotation.z = ay * 0.022;
-  parts.roll.rotation.x = -ax * 0.012;
-  // airborne: nose rises with vertical velocity
-  if (st.onGround === false) {
-    parts.roll.rotation.x += Math.max(-0.2, Math.min(0.35, (st.vyUp || 0) * 0.03));
+  let roll = -ay * 0.022;
+  let pitch = ax * 0.012;
+  // Wall-skim balance loss: decaying roll/pitch flutter on top of the lean.
+  if (st.wobT > 0) {
+    const decay = st.wobT / (st.wobDur || 1);
+    const w = (st.wobAmp || 0) * decay * decay;
+    roll += w * Math.sin(st.wobPhase || 0) * 0.16;
+    pitch += w * Math.sin((st.wobPhase || 0) * 0.61 + 0.7) * 0.05;
   }
+  // Crash tumble: a full nose-over-tail forward flip through the crash.
+  // The hop itself is physical (vyUp impulse); here only the rotation runs,
+  // completing just after the kart lands so it settles on its wheels.
+  if (st.crashT > 0) {
+    const p = 1 - st.crashT / (st.crashDur || 1); // 0 -> 1 over the crash
+    const flip = Math.min(1, p / 0.58);            // flip done by ~58%
+    pitch -= Math.PI * 2 * flip;
+    roll += Math.sin(p * Math.PI * 2) * 0.1;       // a little chaotic roll
+  }
+  // airborne: the nose rises with vertical velocity
+  if (st.onGround === false) {
+    pitch += Math.max(-0.2, Math.min(0.35, (st.vyUp || 0) * 0.03));
+  }
+  parts.roll.rotation.x = roll;
+  parts.roll.rotation.z = pitch;
   // landing bounce: damped spring
   if (st.lastImpact > 0.5) parts.bounceV = -Math.min(2.5, st.lastImpact * 0.22);
   parts.bounceV += (-parts.bounce * 90 - parts.bounceV * 9) * dt;
@@ -531,15 +543,6 @@ export function updateVisual(parts, st, dt) {
   // rain light when braking
   if (parts.rainLight) {
     parts.rainLight.material.emissiveIntensity = st.brakeGlow ? 2.2 : 0.15;
-  }
-  // boost flames
-  const boosting = (st.boostTime || 0) > 0;
-  for (const f of parts.flames) {
-    f.visible = boosting;
-    if (boosting) {
-      f.scale.setScalar(0.8 + Math.random() * 0.5);
-      f.material.opacity = 0.55 + Math.random() * 0.4;
-    }
   }
 }
 
@@ -556,8 +559,4 @@ export function disposeCar(parts) {
     }
   });
   parts.textures?.forEach((t) => t.dispose());
-  parts.flames.forEach((f) => {
-    f.geometry?.dispose?.();
-    f.material.dispose();
-  });
 }

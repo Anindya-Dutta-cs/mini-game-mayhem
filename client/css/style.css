@@ -701,7 +701,7 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
   gap: 18px;
 }
 .rh-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.rh-drift, .rh-boost {
+.rh-drift {
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 2px;
@@ -714,7 +714,6 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
   transition: opacity 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 .rh-drift.on { opacity: 1; color: #ff922b; border-color: #ff922b; box-shadow: 0 0 14px rgba(255, 146, 43, 0.45); }
-.rh-boost.on { opacity: 1; color: #22d3ee; border-color: #22d3ee; box-shadow: 0 0 14px rgba(34, 211, 238, 0.5); }
 
 .rh-speed {
   display: flex;

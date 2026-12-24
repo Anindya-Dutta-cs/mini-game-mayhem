@@ -163,3 +163,10 @@ npm run check           # Syntax check only
 node test/simulate.js   # Game logic simulation only
 node test/smoke.js      # Integration smoke test only (auto-starts and stops a real server)
 ```
+
+## Roadmap
+
+- [ ] In-game quick chat and emotes
+- [ ] Reconnect on disconnect, free spectate camera
+- [ ] Room customization (disable specific games, round count, durations)
+- [ ] More mini games (one file each, following the guide above)

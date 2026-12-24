@@ -327,7 +327,7 @@ async function main() {
     }
     assert(await waitFor(() => host.events.slice(mark).some((e) => e.ev === 'game:over'), 30000, 200), 'race 2: final standings');
     assert(await waitFor(() => {
-      const ev = [...host.events.slice(mark)].reverse().find((e) => e.ev === 'lobby:state');
+      const ev = host.events.slice(mark).reverse().find((e) => e.ev === 'lobby:state');
       return ev && ev.args[0].state === 'lobby';
     }, 30000, 200), 'race 2: lobby returns to the hub with the final scoreboard');
   } finally {

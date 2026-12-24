@@ -169,7 +169,7 @@ export class VehicleController {
     }
   }
 
-  /** Display helpers. */
+  /** Display helpers (HUD + audio inputs). */
   display() {
     const s = this.state;
     const { gear, rpm } = gearAndRpm(s.vx, s.vx < -0.4);
@@ -179,6 +179,10 @@ export class VehicleController {
       rpm,
       drifting: s.driftGrip < 0.9 && this.input.drift > 0.5,
       brakeGlow: this.input.brake > 0.2 && s.vx > 1,
+      // tell-tale inputs for the speedometer lamp strip
+      throttle: this.input.throttle,
+      brake: this.input.brake > 0.15,
+      reverse: s.vx < -0.4,
     };
   }
 

@@ -614,14 +614,15 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: stretch;
-  gap: 10px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
 }
 .rh-lap, .rh-timer, .rh-pos {
   background: rgba(10, 14, 30, 0.78);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 8px 16px;
+  padding: 6px 16px;
   backdrop-filter: blur(8px);
   display: flex;
   align-items: baseline;
@@ -631,7 +632,10 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
 }
 .rh-lap b, .rh-pos b { font-size: 24px; color: var(--accent); }
 .rh-lap span, .rh-pos span { font-size: 13px; color: var(--muted); }
-.rh-timer { font-family: ui-monospace, monospace; font-size: 22px; }
+.rh-timer { font-family: ui-monospace, monospace; font-size: 20px; padding: 4px 16px; }
+.rh-pos { padding: 3px 14px; }
+.rh-pos b { font-size: 16px; }
+.rh-pos span { font-size: 12px; }
 
 .rh-map {
   position: absolute;
@@ -647,42 +651,38 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
 
 .rh-standings {
   position: absolute;
-  top: 176px;
-  right: 16px;
-  width: 190px;
+  top: 14px;
+  left: 16px;
+  width: 240px;
   background: rgba(10, 14, 30, 0.72);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 10px 12px;
+  padding: 10px 12px 8px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 8px;
   backdrop-filter: blur(8px);
 }
 .rh-srow { display: flex; gap: 8px; font-size: 13px; align-items: baseline; }
-.rh-srow .rh-sp { width: 20px; color: var(--muted); font-family: ui-monospace, monospace; font-weight: 700; }
+.rh-srow .rh-sp { width: 24px; color: var(--muted); font-family: ui-monospace, monospace; font-weight: 700; }
 .rh-srow .rh-sn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rh-srow .rh-sl { font-family: ui-monospace, monospace; color: var(--muted); }
+.rh-srow .rh-sg { font-family: ui-monospace, monospace; color: var(--muted); font-size: 12px; }
 .rh-srow.me .rh-sn { color: var(--accent); }
+.rh-srow.me .rh-sp { color: var(--accent); }
 .rh-srow.fin { opacity: 0.55; }
-.rh-srow.fin .rh-sl { color: #51cf66; }
+.rh-srow.fin .rh-sg { color: #51cf66; }
 .rh-srow.dnf { opacity: 0.5; }
 .rh-srow.dnf .rh-sn { text-decoration: line-through; }
-.rh-srow.dnf .rh-sl { color: #ff6b6b; }
+.rh-srow.dnf .rh-sg { color: #ff6b6b; }
 
 .rh-times {
-  position: absolute;
-  top: 84px;
-  left: 16px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 12px;
   font-family: ui-monospace, monospace;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
-  background: rgba(10, 14, 30, 0.6);
-  border-radius: 10px;
-  padding: 8px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 6px;
 }
 .rh-times #rh-best { color: #c0a34a; }
 
@@ -706,51 +706,70 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
   100% { opacity: 0; }
 }
 
-.rh-bottom {
+.rh-speedo {
   position: absolute;
   bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 18px;
   display: flex;
-  align-items: flex-end;
-  gap: 18px;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
 }
-.rh-left { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.rh-drift {
-  font-size: 12px;
+
+/* tell-tale lamp strip (reverse / brake / drift) above the dials */
+.rh-lights { display: flex; gap: 6px; }
+.rh-led {
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 2px;
-  padding: 5px 12px;
+  letter-spacing: 1.5px;
+  padding: 4px 10px 3px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: rgba(10, 14, 30, 0.72);
-  color: var(--muted);
-  opacity: 0.35;
-  transition: opacity 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+  color: rgba(255, 255, 255, 0.35);
+  transition: color 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease, background 0.1s ease;
 }
-.rh-drift.on { opacity: 1; color: #ff922b; border-color: #ff922b; box-shadow: 0 0 14px rgba(255, 146, 43, 0.45); }
+.rh-led-rev.on {
+  color: #ffd43b;
+  border-color: #ffd43b;
+  background: rgba(77, 57, 0, 0.55);
+  box-shadow: 0 0 12px rgba(255, 212, 59, 0.4);
+}
+.rh-led-brk.on {
+  color: #ff6b6b;
+  border-color: #ff6b6b;
+  background: rgba(70, 12, 12, 0.55);
+  box-shadow: 0 0 12px rgba(255, 107, 107, 0.4);
+}
+.rh-led-drf.on {
+  color: #ff922b;
+  border-color: #ff922b;
+  background: rgba(74, 35, 4, 0.55);
+  box-shadow: 0 0 12px rgba(255, 146, 43, 0.45);
+}
 
-.rh-speed {
+.rh-dials {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: 14px;
   background: rgba(10, 14, 30, 0.78);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 10px 18px;
+  padding: 10px 18px 12px;
   backdrop-filter: blur(8px);
 }
-.rh-gearbox { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.rh-gearbox { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .rh-gear { font-size: 26px; font-weight: 900; color: #22d3ee; line-height: 1; }
-.rh-rpm { width: 16px; height: 46px; background: rgba(255, 255, 255, 0.08); border-radius: 4px; overflow: hidden; display: flex; align-items: flex-end; }
-.rh-rpm-fill { width: 100%; height: 20%; background: linear-gradient(to top, #51cf66, #ffd43b, #ff6b6b); transition: height 0.08s linear; }
+.rh-rpm-cv { display: block; width: 150px; height: 86px; }
+.rh-kmh { display: flex; flex-direction: column; align-items: flex-start; }
 .rh-kmh b { font-size: 40px; font-weight: 900; line-height: 1; }
-.rh-kmh span { font-size: 12px; color: var(--muted); margin-left: 4px; }
+.rh-kmh span { font-size: 12px; color: var(--muted); margin-top: 3px; letter-spacing: 1px; }
 
 .rh-hint {
   position: absolute;
   bottom: 16px;
-  left: 16px;
+  left: 50%;
+  transform: translateX(-50%);
   color: var(--muted);
   font-size: 11px;
   letter-spacing: 1px;
@@ -762,7 +781,7 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
 .rh-debug {
   position: absolute;
   bottom: 52px;
-  left: 16px;
+  right: 16px;
   font-family: ui-monospace, monospace;
   font-size: 11px;
   line-height: 1.55;

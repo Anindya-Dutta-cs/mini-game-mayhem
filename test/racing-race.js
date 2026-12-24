@@ -144,7 +144,7 @@ async function main() {
   server.stderr.on('data', (d) => { serverErr += d.toString(); });
   await wait(1100);
   if (server.exitCode !== null) {
-    console.error('Server failed to boot:\n' + serverErr);
+    console.error('Server failed to boot:', serverErr);
     process.exit(1);
   }
 
@@ -263,7 +263,7 @@ async function main() {
     assert(!ids.includes(bots[7].socket.id), 'disconnected racer excluded from results');
     assert(roundEnd.results[0].detail.includes('best lap'), `winner detail has times (${roundEnd.results[0].detail})`);
     const dnf = roundEnd.results.find((r) => r.id === bots[3].socket.id);
-    assert(/Lap [1-5]\//5/.test(dnf.detail), `cutter ranked by lap progress (${dnf.detail})`);
+    assert(new RegExp('Lap [1-5]/5').test(dnf.detail), `cutter ranked by lap progress (${dnf.detail})`);
 
     // Series ends and the lobby returns to the hub.
     assert(await waitFor(() => host.seen.has('game:over'), 30000, 200), 'game:over (final standings)');
@@ -292,7 +292,7 @@ async function main() {
       if (b.driver) b.driver.stop();
     }
     const started2 = await ack(host.socket, 'race:start', {});
-    assert(started2.ok, 'second race started after returning to the lobby');
+    assert(started2.ok, 'second race started after returning to the hub');
     assert(await waitFor(() => host.events.slice(mark).some((e) => e.ev === 'game:state'), 8000, 60), 'race 2: state received');
     assert(await waitFor(() => host.events.slice(mark).some((e) => e.ev === 'game:begin'), 8000, 60), 'race 2: green light');
     // A fresh race draws a fresh circuit (random) - the bots must walk the

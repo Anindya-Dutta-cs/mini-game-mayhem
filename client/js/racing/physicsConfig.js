@@ -158,6 +158,20 @@ export const PHYSICS = {
     unstickNear: 3.5,       // how close to the barrier counts as "by the wall" [m]
   },
 
+  // ---- car-to-car contact (server-authoritative, shared with the client) ----
+  // Two karts overlapping (oriented-box test) trade an impulse along the
+  // contact normal: equal masses, partial restitution, capped magnitude. A
+  // stationary pile still gets the minimum separation push so cars never
+  // interpenetrate on the grid or in a parking shunt.
+  bump: {
+    halfLength: 2.2,      // oriented-box half length of a car body [m]
+    halfWidth: 0.95,      // oriented-box half width of a car body [m]
+    restitution: 0.32,    // car-to-car restitution [-]
+    cooldown: 0.45,      // per-pair event cooldown [s]
+    impulseCap: 12,       // max velocity change delivered to one car [m/s]
+    sepPush: 1.6,         // minimum separation impulse while overlapped [m/s]
+  },
+
   // ---- cosmetic gearbox (display only, physics stay gear-independent) -----------
   cosmetic: {
     gears: [0, 13, 22, 32, 43, 55, 68, 81, 96], // upshift speeds [m/s]
@@ -174,6 +188,12 @@ export const RACE = {
   gridLateral: 3.0,      // left/right column offset of the grid [m]
   countdown: 3,          // seconds of the 3..1 countdown
   finishAheadTime: 0.35, // grace: crossing the line slightly before GO still counts... no - laps only count while racing (kept for future use)
+  // DNF watch: once the winner is decided, a car that has not moved at all
+  // for this long is retired (DNF) instead of being ranked by progress -
+  // and once every remaining car is finished or DNF the race ends for
+  // everyone (back to the lobby with the final scoreboard).
+  dnfStationaryS: 5.0,   // standstill that counts as "not moving at all" [s]
+  dnfAfterWinnerS: 1.5,  // settle time after the winner before DNFs fire [s]
 };
 
 // Convenience derived values used in several modules.

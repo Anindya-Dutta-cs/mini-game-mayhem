@@ -64,7 +64,12 @@ The host can start a **5-lap race** with the whole lobby from the room panel
 original circuits (Aurora Bay, Vulcan Ridge) with launch ramps, glowing boost
 pads and a physics-based driving model: a dynamic bicycle model with Pacejka
 tires, friction-ellipse combined grip, aero downforce, weight transfer and a
-handbrake drift that emerges from the tire model. The server authoritatively
+handbrake drift that emerges from the tire model (SPACE or SHIFT). Wall
+contacts resolve as rigid-body impulses — skims wobble, grinds slide, head-on
+slams crash into a tumble and hand back control — with a marshal nudge for
+jammed karts and an **R** reset onto the track. The race light rig rides
+along with the action (long shadows, ACES tone mapping) and a top-right
+mini-map tracks every car on the circuit. The server authoritatively
 validates ordered checkpoints and laps. Full details, physics equations and
 tuning guide: **[docs/RACING.md](docs/RACING.md)**.
 
@@ -107,7 +112,7 @@ scripts/check.js        Repo-wide syntax check
 ## Protocol (Socket.IO Events)
 
 | Direction | Event | Description |
-| --- | --- |
+| --- | --- | --- |
 | C→S | `join` (implicit, registers on connect) | Server sends the `registry` game list |
 | C→S | `lobby:list` / `lobby:create` / `lobby:join` / `lobby:leave` | Lobby CRUD (results returned via ack) |
 | C→S | `lobby:start` / `lobby:kick` | Host starts the session / removes a player |

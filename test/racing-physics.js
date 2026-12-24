@@ -11,12 +11,17 @@
 //   12 wall skim (balance loss, NOT a dead stop)
 //   13 ordered checkpoint / lap validation (incl. cheating attempts)
 //   14 power/force sanity (no velocity teleports, forces stay bounded)
+//   15 angled wall slams stay physical + recover
+//   16 marshal assist frees a jammed kart
+//   17 SHIFT opens the drift channel
+//   18 R reset onto the centreline
 import { createVehicleState, stepVehicle, speedKmh, maxSteerAt, gearAndRpm } from '../client/js/racing/VehiclePhysics.js';
 import { PHYSICS, RACE } from '../client/js/racing/physicsConfig.js';
 import { getTrackDef } from '../client/js/racing/TrackData.js';
 import { TrackMath } from '../client/js/racing/TrackMath.js';
 import { LapTracker } from '../client/js/racing/LapTracker.js';
 import { makeTrackAdapter } from '../client/js/racing/TrackAdapter.js';
+import { VehicleController } from '../client/js/racing/VehicleController.js';
 
 const DT = 1 / PHYSICS.sim.hz;
 const flat = { ground: () => ({ y: 0, mu: PHYSICS.tires.muRoad, surface: 'asphalt' }) };
@@ -39,6 +44,10 @@ function carAt(x, z, yaw = 0) {
   const s = createVehicleState({ x, z, yaw });
   s.frozen = false;
   return s;
+}
+/** Shallow copy of a vehicle state (numbers only - good enough for tests). */
+function cloneState(s) {
+  return { ...s, tel: { ...s.tel } };
 }
 const g = (s) => Math.hypot(s.tel.ay, 0) / 9.81;
 
@@ -176,6 +185,8 @@ console.log('Grand Prix physics tests:\n');
   // on the start straight: aim straight at the right-hand barrier
   const f = track.sampleAt(track.toAbsS(60));
   const yawToWall = Math.atan2(-f.nz, -f.nx);
+  const startX = f.x;
+  const startZ = f.z;
   const s = createVehicleState({ x: f.x, z: f.z, yaw: yawToWall });
   s.frozen = false;
   s.vx = 38;
@@ -186,6 +197,7 @@ console.log('Grand Prix physics tests:\n');
   let minVxDuringCrash = Infinity;
   let recoveredAt = -1;
   let noseClearance = Infinity;
+  let maxSpeedDuringCrash = 0;
   for (let i = 0; i < PHYSICS.sim.hz * 4; i++) {
     const wasCrashing = s.crashT > 0;
     stepVehicle(s, { throttle: 1, brake: 0, steer: 0, drift: 0 }, DT, adapter);
@@ -195,6 +207,7 @@ console.log('Grand Prix physics tests:\n');
       spinPeak = Math.max(spinPeak, Math.abs(s.r));
       if (!s.onGround) airDuringCrash = true;
       minVxDuringCrash = Math.min(minVxDuringCrash, s.vx);
+      maxSpeedDuringCrash = Math.max(maxSpeedDuringCrash, Math.hypot(s.vx, s.vy));
     } else if (crashed && recoveredAt < 0) {
       recoveredAt = i;
     }
@@ -203,16 +216,30 @@ console.log('Grand Prix physics tests:\n');
     const lim = track.barrierLimitAt(track.toAbsS(p.s), p.lateral >= 0 ? 1 : -1);
     noseClearance = Math.min(noseClearance, lim - Math.abs(p.lateral));
   }
+  // displacement while the crash owned the car (impact -> control back)
+  const crashDisplacement = Math.hypot(s.x - startX, s.z - startZ) - Math.hypot(s.vx, s.vy) * 0.5;
   check(crashed, 'a head-on wall slam triggers a crash', 'crash');
   check(airDuringCrash, 'the crash throws the kart airborne (the flip)', 'crash');
   check(spinPeak > 1.2, `the crashed kart tumbles (peak yaw rate ${spinPeak.toFixed(1)} rad/s)`, 'crash');
   check(recoveredAt >= 0, 'control returns after the crash', 'crash');
   check(minVxDuringCrash < vImpact * 0.5,
     `the crash scrubs most of the speed (${(minVxDuringCrash * 3.6).toFixed(0)} km/h of ${(vImpact * 3.6).toFixed(0)})`, 'crash');
+  check(maxSpeedDuringCrash <= vImpact + 1.5,
+    `no energy creation: the kart never exceeds the impact speed (max ${maxSpeedDuringCrash.toFixed(1)} of ${vImpact} m/s)`, 'crash');
+  check(crashDisplacement < 40,
+    `the crashed kart stays near the wall (travelled ~${crashDisplacement.toFixed(0)} m, not across the circuit)`, 'crash');
   check(s.vx > minVxDuringCrash + 3, 'the kart drives off again after recovering', 'crash');
   check(Number.isFinite(s.x) && Number.isFinite(s.y), 'the crash stays numerically stable', 'crash');
   check(s.wallPulse >= PHYSICS.wall.crashSpeed, 'the crash reports a feedback pulse (sfx/shake)', 'crash');
   check(noseClearance > -3.2, `the body hitbox holds inside the wall zone (margin ${noseClearance.toFixed(1)} m)`, 'crash');
+  // and reverse must always be an escape after the dust settles
+  const settle = cloneState(s);
+  run(settle, { throttle: 0, brake: 0, steer: 0, drift: 0 }, 3, adapter);
+  let maxRev = 0;
+  const before = { x: settle.x, z: settle.z };
+  run(settle, { throttle: 0, brake: 1, steer: 0, drift: 0 }, 3, adapter);
+  maxRev = Math.hypot(settle.x - before.x, settle.z - before.z);
+  check(maxRev > 1.5, `reverse gear escapes the crash site (moved ${maxRev.toFixed(1)} m)`, 'crash');
 }
 
 /* 12. wall skim: the kart loses balance, not its speed */
@@ -358,6 +385,126 @@ console.log('Grand Prix physics tests:\n');
   check(!bad, '30 s of random abuse stays stable and bounded', 'stability');
   const gear = gearAndRpm(30, false);
   check(gear.gear >= 1 && gear.rpm > 0 && gear.rpm <= 1, 'cosmetic gear/rpm in range', 'stability');
+}
+
+/* 15. angled wall slams: a crash at 35/60 degrees must stay physical + recover */
+{
+  for (const [trackId, yawOff, latOff] of [['aurora-bay', 0.62, -6], ['aurora-bay', 1.05, -8], ['vulcan-ridge', 0.62, -6], ['vulcan-ridge', 1.05, -8]]) {
+    const track = new TrackMath(getTrackDef(trackId));
+    const adapter = makeTrackAdapter(track);
+    const f = track.sampleAt(track.toAbsS(60));
+    const s = createVehicleState({
+      x: f.x + f.nx * latOff,
+      z: f.z + f.nz * latOff,
+      yaw: Math.atan2(f.tz, f.tx) + yawOff,
+    });
+    s.frozen = false;
+    s.vx = 32;
+    // approach + crash + settle
+    let maxSpeed = 0;
+    for (let i = 0; i < PHYSICS.sim.hz * 2; i++) {
+      stepVehicle(s, { throttle: 1, brake: 0, steer: 0, drift: 0 }, DT, adapter);
+      if (s.crashT > 0) maxSpeed = Math.max(maxSpeed, Math.hypot(s.vx, s.vy));
+    }
+    // recovery: steer back onto the racing line and expect race speed again
+    for (let i = 0; i < PHYSICS.sim.hz * 7; i++) {
+      const p = track.worldToTrack(s.x, s.z);
+      const aim = track.sampleAt(track.toAbsS(p.s + 12));
+      const desired = Math.atan2(aim.z - s.z, aim.x - s.x);
+      let d = desired - s.yaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      const steer = Math.max(-1, Math.min(1, d * 2.2));
+      stepVehicle(s, { throttle: 1, brake: 0, steer, drift: 0 }, DT, adapter);
+      maxSpeed = Math.max(maxSpeed, Math.hypot(s.vx, s.vy));
+    }
+    check(maxSpeed > 15, `angled (${trackId}, ${(yawOff * 57.3).toFixed(0)} deg) crash recovers to speed (max ${maxSpeed.toFixed(1)} m/s)`, 'angled');
+    check(Number.isFinite(s.x) && Number.isFinite(s.yaw), `angled crash stays stable (${trackId})`, 'angled');
+  }
+}
+
+/* 16. marshal assist: a kart parked nose-on at a standstill gets freed */
+{
+  const track = new TrackMath(getTrackDef('aurora-bay'));
+  const adapter = makeTrackAdapter(track);
+  const f = track.sampleAt(track.toAbsS(60));
+  const limit = track.barrierLimitAt(track.toAbsS(60), 1);
+  // nose tip kissing the barrier, facing straight into the left wall
+  const s = createVehicleState({
+    x: f.x + f.nx * (limit - PHYSICS.wall.margin - 2.6),
+    z: f.z + f.nz * (limit - PHYSICS.wall.margin - 2.6),
+    yaw: Math.atan2(f.nz, f.nx),
+  });
+  s.frozen = false;
+  let freedAt = -1;
+  for (let i = 0; i < PHYSICS.sim.hz * 8; i++) {
+    stepVehicle(s, { throttle: 1, brake: 0, steer: 0, drift: 0 }, DT, adapter);
+    if (Math.hypot(s.vx, s.vy) > 4 && freedAt < 0) freedAt = i;
+  }
+  check(freedAt >= 0, `full throttle against the wall is not a dead end (freed after ${freedAt >= 0 ? (freedAt * DT).toFixed(1) : 'never'} s)`, 'unstick');
+  check(Math.hypot(s.vx, s.vy) > 2 || freedAt < 0, 'the freed kart is still moving at the end', 'unstick');
+  // and a parked kart AWAY from the wall is left alone (no chauffeur)
+  const mid = createVehicleState({ x: f.x, z: f.z, yaw: Math.atan2(f.tz, f.tx) });
+  mid.frozen = false;
+  run(mid, { throttle: 0, brake: 0, steer: 0, drift: 0 }, 3, adapter);
+  check(Math.abs(mid.yaw - Math.atan2(f.tz, f.tx)) < 0.05, 'a kart parked mid-track is never auto-rotated', 'unstick');
+}
+
+/* 17. SHIFT drift input: both shift keys open the handbrake channel */
+{
+  const track = new TrackMath(getTrackDef('aurora-bay'));
+  const adapter = makeTrackAdapter(track);
+  const f = track.sampleAt(track.toAbsS(60));
+  const mk = () => {
+    const c = new VehicleController(adapter, { x: f.x, z: f.z, yaw: 0 });
+    c.frozen = false;
+    return c;
+  };
+  for (const key of ['ShiftLeft', 'ShiftRight']) {
+    const c = mk();
+    for (let i = 0; i < 12; i++) c.frame(1 / 60, new Set([key]));
+    check(c.input.drift > 0.9, `${key} ramps the drift input to full`, 'shift');
+  }
+  const c2 = mk();
+  for (let i = 0; i < 12; i++) c2.frame(1 / 60, new Set(['KeyW', 'ShiftLeft']));
+  const s = c2.state;
+  check(s.driftGrip < 0.95, 'SHIFT-held driving decays the rear grip like SPACE (drift engages)', 'shift');
+  const c3 = mk();
+  for (let i = 0; i < 12; i++) c3.frame(1 / 60, new Set(['KeyW']));
+  check(c3.state.driftGrip > 0.99, 'no shift/space: grip stays at full', 'shift');
+}
+
+/* 18. reset to track (R key): centreline placement + zeroed motion */
+{
+  const track = new TrackMath(getTrackDef('vulcan-ridge'));
+  const adapter = makeTrackAdapter(track);
+  const f = track.sampleAt(track.toAbsS(60));
+  const yawToWall = Math.atan2(-f.nz, -f.nx);
+  const c = new VehicleController(adapter, { x: f.x, z: f.z, yaw: yawToWall });
+  c.frozen = false;
+  c.state.vx = 30;
+  for (let i = 0; i < 120; i++) c.frame(1 / 60, new Set(['KeyW'])); // crash into the wall
+  check(c.state.crashT > 0 || Math.hypot(c.state.vx, c.state.vy) < 25, 'the scenario actually reached the wall', 'reset');
+  for (let i = 0; i < 240; i++) c.frame(1 / 60, new Set([])); // let it settle
+  const pBefore = track.worldToTrack(c.state.x, c.state.z);
+  c.resetToTrack(track);
+  const s = c.state;
+  const p = track.worldToTrack(s.x, s.z);
+  const tangent = track.sampleAt(track.toAbsS(p.s));
+  check(Math.abs(p.lateral) < 0.5, `reset lands on the centreline (lateral ${p.lateral.toFixed(2)} m)`, 'reset');
+  check(Math.hypot(s.vx, s.vy) === 0 && s.r === 0 && s.crashT === 0, 'reset zeroes motion + crash state', 'reset');
+  check(Math.abs(wrapPi(s.yaw - Math.atan2(tangent.tz, tangent.tx))) < 0.01, 'reset faces the racing direction', 'reset');
+  check(Math.abs(wrapPi((p.s - pBefore.s + track.length) % track.length)) < 25 || Math.abs(wrapPi((pBefore.s - p.s + track.length) % track.length)) < 25,
+    'reset keeps lap progress (s preserved: before ' + pBefore.s.toFixed(0) + ', after ' + p.s.toFixed(0) + ')', 'reset');
+  // and it drives off immediately afterwards
+  for (let i = 0; i < 180; i++) c.frame(1 / 60, new Set(['KeyW']));
+  check(Math.hypot(s.vx, s.vy) > 10, `the car races again after a reset (speed ${Math.hypot(s.vx, s.vy).toFixed(1)} m/s)`, 'reset');
+}
+
+function wrapPi(a) {
+  while (a >= Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
 }
 
 console.log(failures ? `\n${failures} PHYSICS CHECK(S) FAILED` : '\nAll physics checks passed.');

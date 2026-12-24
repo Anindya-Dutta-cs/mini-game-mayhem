@@ -1,14 +1,16 @@
 // =============================================================================
 // RacingHUD - the Formula-style race overlay (DOM).
 //
-// Top: lap counter, race timer, live position.
-// Right: live standings. Bottom: speed (km/h), cosmetic gear + RPM bar and
-// the drift indicator. Centre flashes for countdown, checkpoints, laps,
-// crashes and the finish; a full-screen leaderboard at the end; an F3 debug
-// panel with live vehicle dynamics telemetry.
+// Top: lap counter, race timer, live position. Top-right: the mini-map
+// (circuit outline + live car dots). Right: live standings. Bottom: speed
+// (km/h), cosmetic gear + RPM bar and the drift indicator. Centre flashes
+// for countdown, checkpoints, laps, crashes and the finish; a full-screen
+// leaderboard at the end; an F3 debug panel with live vehicle dynamics
+// telemetry.
 //
 // Client-only module (DOM).
 // =============================================================================
+import { PALETTE } from '../shared.js';
 
 function fmtTime(ms) {
   if (!Number.isFinite(ms) || ms < 0) ms = 0;
@@ -17,6 +19,9 @@ function fmtTime(ms) {
   const r = s - m * 60;
   return `${m}:${r < 10 ? '0' : ''}${r.toFixed(2)}`;
 }
+
+// Mini-map redraw rate (a tiny canvas, but no reason to burn fill rate)
+const MAP_HZ = 15;
 
 export class RacingHUD {
   constructor(root) {
@@ -27,6 +32,7 @@ export class RacingHUD {
         <div class="rh-timer" id="rh-timer">0:00.00</div>
         <div class="rh-pos"><b id="rh-pos">P1</b><span id="rh-posn" >/8</span></div>
       </div>
+      <div class="rh-map"><canvas id="rh-map-cv" width="336" height="264"></canvas></div>
       <div class="rh-standings" id="rh-standings"></div>
       <div class="rh-center" id="rh-center"></div>
       <div class="rh-times">
@@ -44,7 +50,7 @@ export class RacingHUD {
           <div class="rh-kmh"><b id="rh-speed">0</b><span>km/h</span></div>
         </div>
       </div>
-      <div class="rh-hint">W accelerate · S brake / reverse · A D steer · SPACE drift</div>
+      <div class="rh-hint">W accelerate · S brake / reverse · A D steer · SPACE / SHIFT drift · R reset</div>
       <div class="rh-debug hidden" id="rh-debug"></div>`;
     this.$ = (sel) => root.querySelector(sel);
     this.$lap = this.$('#rh-lap');
@@ -63,6 +69,17 @@ export class RacingHUD {
     this._flashT = null;
     this._countdownT = null;
     this.debugOn = false;
+
+    // mini-map state (primed by setTrack once the circuit is known)
+    this.mapCv = this.$('#rh-map-cv');
+    this.mapCtx = this.mapCv.getContext('2d');
+    this.mapPath = null;
+    this.mapW = 0;
+    this.mapH = 0;
+    this.mapTo = null; // world -> canvas mapping
+    this.mapFinish = null;
+    this.mapRoadW = 7;
+    this.mapLastDraw = 0;
   }
 
   show() { this.root.classList.remove('hidden'); }
@@ -145,6 +162,125 @@ export class RacingHUD {
     }
   }
 
+  /* ---------------- mini-map (top-right) ---------------- */
+
+  /**
+   * Prime the mini-map with the circuit (once per race, from build()).
+   * The centreline is fit into the canvas with a fixed pad; the resulting
+   * world->canvas transform is stored so per-frame updates stay two
+   * multiply-adds per dot. The finish-line tick is precomputed too.
+   */
+  setTrack(track) {
+    const cv = this.mapCv;
+    const W = cv.width;
+    const H = cv.height;
+    this.mapW = W;
+    this.mapH = H;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const sm of track.samples) {
+      if (sm.x < minX) minX = sm.x;
+      if (sm.x > maxX) maxX = sm.x;
+      if (sm.z < minZ) minZ = sm.z;
+      if (sm.z > maxZ) maxZ = sm.z;
+    }
+    const pad = 24;
+    const s = Math.min((W - pad * 2) / (maxX - minX || 1), (H - pad * 2) / (maxZ - minZ || 1));
+    this.mapTo = {
+      s,
+      ox: (W - (maxX - minX) * s) / 2 - minX * s,
+      oz: (H - (maxZ - minZ) * s) / 2 - minZ * s,
+    };
+    const path = new Path2D();
+    track.samples.forEach((sm, i) => {
+      const x = sm.x * s + this.mapTo.ox;
+      const y = sm.z * s + this.mapTo.oz;
+      if (i === 0) path.moveTo(x, y);
+      else path.lineTo(x, y);
+    });
+    path.closePath();
+    this.mapPath = path;
+    // start/finish tick across the road at s = 0
+    const f = track.sampleAt(track.toAbsS(0.001));
+    const half = track.def.width / 2;
+    this.mapFinish = {
+      x1: (f.x - f.nx * half) * s + this.mapTo.ox,
+      y1: (f.z - f.nz * half) * s + this.mapTo.oz,
+      x2: (f.x + f.nx * half) * s + this.mapTo.ox,
+      y2: (f.z + f.nz * half) * s + this.mapTo.oz,
+    };
+    // road ribbon width on canvas (min 6 px so thin circuits stay readable)
+    this.mapRoadW = Math.max(6, track.def.width * s);
+  }
+
+  /**
+   * Redraw the mini-map: outline + finish line + rival dots + the local car
+   * (bright, with a heading tick). Rate-limited to MAP_HZ.
+   * @param {object|null} me     local car { x, z, yaw } (null while spectating)
+   * @param {Array|null}  cars   server car list [{ id, x, z }]
+   * @param {object}      colors id -> palette index
+   * @param {string}      myId   local player id
+   */
+  updateMap(me, cars, colors, myId) {
+    if (!this.mapPath) return;
+    const now = performance.now();
+    if (now - this.mapLastDraw < 1000 / MAP_HZ) return;
+    this.mapLastDraw = now;
+    const ctx = this.mapCtx;
+    const to = this.mapTo;
+    const W = this.mapW;
+    const H = this.mapH;
+    ctx.clearRect(0, 0, W, H);
+    // asphalt ribbon with a light edge
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(148,163,184,0.5)';
+    ctx.lineWidth = this.mapRoadW + 3;
+    ctx.stroke(this.mapPath);
+    ctx.strokeStyle = '#3b4252';
+    ctx.lineWidth = this.mapRoadW;
+    ctx.stroke(this.mapPath);
+    // start/finish line
+    if (this.mapFinish) {
+      ctx.strokeStyle = '#e9ecef';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(this.mapFinish.x1, this.mapFinish.y1);
+      ctx.lineTo(this.mapFinish.x2, this.mapFinish.y2);
+      ctx.stroke();
+    }
+    // rival cars
+    if (Array.isArray(cars)) {
+      for (const c of cars) {
+        if (c.id === myId) continue;
+        const idx = colors ? colors[c.id] : undefined;
+        const hex = idx == null ? '#868e96' : PALETTE[idx % PALETTE.length];
+        ctx.fillStyle = hex;
+        dot(ctx, c.x * to.s + to.ox, c.z * to.s + to.oz, 4);
+      }
+    }
+    // local car: bright dot + heading tick
+    if (me) {
+      const x = me.x * to.s + to.ox;
+      const y = me.z * to.s + to.oz;
+      ctx.strokeStyle = '#74c0fc';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(me.yaw) * 9, y + Math.sin(me.yaw) * 9);
+      ctx.stroke();
+      ctx.fillStyle = '#e7f5ff';
+      dot(ctx, x, y, 5);
+      ctx.strokeStyle = '#1971c2';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   /* ---------------- debug (F3) ---------------- */
 
   toggleDebug() {
@@ -170,6 +306,12 @@ export class RacingHUD {
 }
 
 const PHYSICS_HZ = 120;
+
+function dot(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
 
 function escape(text) {
   return String(text).replace(/[&<>"']/g, (ch) => (

@@ -19,6 +19,7 @@ import { RacingCamera } from './RacingCamera.js';
 import { VehicleController } from './VehicleController.js';
 import { RacingHUD } from './RacingHUD.js';
 import { LapManager } from './LapManager.js';
+import { RaceLighting } from './RaceLighting.js';
 import { RACE, PHYSICS } from './physicsConfig.js';
 import { Sfx } from '../sfx.js';
 
@@ -44,6 +45,10 @@ export class RacingGame {
 
     // Wider fog + a racing sky for the circuit environment.
     this.scene.scene.fog = new THREE.Fog(0x9fd4ff, 150, 460);
+
+    // The race light rig: a warm sun that follows the camera target (shadows
+    // everywhere on the circuit, ACES tone mapping) - disposed in reset().
+    this.lighting = new RaceLighting(this.scene);
 
     this.names = {};
     this.colors = {};
@@ -75,6 +80,7 @@ export class RacingGame {
 
     this.hud = new RacingHUD(document.getElementById('race-hud'));
     this.hud.show();
+    this.hud.setTrack(track.math); // prime the mini-map outline
 
     if (iAmRacing) {
       this.controller = new VehicleController(track.adapter, {
@@ -102,6 +108,8 @@ export class RacingGame {
     this.camera.reset(camAnchor);
     this.lastG = null;
     this._crashWas = 0;
+    this._rHeld = false; // R key edge state (reset to track)
+    this._resetCd = 0;  // R key cooldown [s]
   }
 
   isSpectating() {
@@ -115,9 +123,24 @@ export class RacingGame {
     if (!this.active) return;
 
     const me = this.controller;
+    let mePose = null; // local car pose for the mini-map
 
     if (me) {
       me.frame(dt, this.scene.keys);
+
+      // R: reset the car onto the track centreline (edge-triggered, cooled
+      // down, ignored while the crash tumble owns the car or on the grid)
+      this._resetCd = Math.max(0, this._resetCd - dt);
+      const rNow = this.scene.keys.has('KeyR');
+      if (this.running && !me.finished && rNow && !this._rHeld && this._resetCd <= 0 && me.state.crashT <= 0) {
+        me.resetToTrack(this.math);
+        this._resetCd = 3;
+        this.hud.flash('BACK ON TRACK', 900);
+        this.camera.shake(0.25);
+        Sfx.checkpoint();
+      }
+      this._rHeld = rNow;
+
       const rs = me.renderState();
       const st = rs.state;
       const p = this.scene.players.get(this.scene.localId);
@@ -181,6 +204,7 @@ export class RacingGame {
           x: rs.x, y: rs.y, z: rs.z, yaw: rs.yaw,
           speed: st.vx, airborne: !st.onGround, vyUp: st.vyUp,
         });
+        mePose = { x: rs.x, z: rs.z, yaw: rs.yaw };
       } else {
         this.camera.orbit(dt, { x: rs.x, y: rs.y, z: rs.z });
       }
@@ -190,8 +214,22 @@ export class RacingGame {
       if (leader) this.camera.spectate(dt, leader);
     }
 
+    // the race sun rides along with whatever the camera is looking at
+    // (local car while racing, leader while spectating, grid pre-race)
+    const look = this.camera.look;
+    if (this.lighting && look) this.lighting.follow(look.x, look.z);
+
     // server race state on the HUD (positions, laps, finishers)
     if (this.lastG) this.hud.updateRace(this.lastG, this.scene.localId, this.names);
+
+    // mini-map: the local car (when racing) + every remote car from the
+    // authoritative snapshot
+    this.hud.updateMap(
+      mePose,
+      this.lastG && this.lastG.cars,
+      this.colors,
+      this.scene.localId
+    );
 
     // remote car visuals (wheels, lean, flags) from the latest server state
     if (this.lastG && Array.isArray(this.lastG.cars)) {
@@ -276,6 +314,10 @@ export class RacingGame {
     if (this.sendTimer) {
       clearInterval(this.sendTimer);
       this.sendTimer = null;
+    }
+    if (this.lighting) {
+      this.lighting.dispose();
+      this.lighting = null;
     }
     Sfx.engineStop();
     if (this.hud) {

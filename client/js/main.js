@@ -384,6 +384,8 @@ socket.on('game:over', (d) => {
 socket.on('race:lap', (d) => raceEvent('lap', d));
 socket.on('race:cp', (d) => raceEvent('cp', d));
 socket.on('race:finish', (d) => raceEvent('finish', d));
+socket.on('race:dnf', (d) => raceEvent('dnf', d));
+socket.on('race:bump', (d) => raceEvent('bump', d));
 
 socket.on('chat:message', (m) => room.appendChat(m));
 

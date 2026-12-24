@@ -18,7 +18,13 @@
 //     plus a light scrape friction - the kart slides, it never sticks.
 //   - a HEAD-ON SLAM crashes the kart: it is thrown into the air (the flip
 //     is a real ballistic arc), tumbles with a spin, scrubs most of its
-//     speed and lands dazed for a moment before control returns.
+//     speed and lands dazed for a moment before control returns. The
+//     restitution impulse is computed from the POST-scrub contact velocity,
+//     so the kart can never leave the wall faster than it arrived - a
+//     crash dissipates energy, it does not create it.
+//   - a kart left nose-jammed against the barrier at a standstill gets a
+//     gentle marshal's nudge: after ~1.5 s the nose is eased onto the track
+//     tangent and the kart walks off the wall (no teleport, no free speed).
 //
 // Used by the client racing game and by the headless physics tests, so the
 // driving experience is identical everywhere. No THREE/DOM imports.
@@ -52,6 +58,44 @@ export function makeTrackAdapter(track) {
     },
 
     wall(state, dt) {
+      const h = dt || 1 / 120;
+
+      // --- 0. marshal assist: a kart parked nose-on at a standstill by the
+      // barrier (touching or a whisker away - the classic "I crashed and
+      // now I cannot move") is eased back into the race: the nose rotates
+      // onto the track tangent and a small nudge walks it off the wall, so
+      // full throttle always has somewhere to go. Runs BEFORE the contact
+      // scan and independent of it, so the assist keeps going when the
+      // nudge itself clears the contact. A moving kart (>= 2 m/s) or a
+      // tumbling crasher is left alone - this is a rescue, not a chauffeur.
+      const jamSpeed = Math.hypot(state.vx, state.vy);
+      if (state.crashT <= 0 && state.onGround !== false && jamSpeed < 2) {
+        const p0 = track.worldToTrack(state.x, state.z);
+        const jSide = p0.lateral >= 0 ? 1 : -1;
+        const jLimit = track.barrierLimitAt(track.toAbsS(p0.s), jSide) - WALL.margin;
+        if (Math.abs(p0.lateral) > jLimit - WALL.unstickNear) {
+          state._jamT = (state._jamT || 0) + h;
+          if (state._jamT > WALL.unstickAfter) {
+            const f0 = track.sampleAt(track.toAbsS(p0.s));
+            const nX = -jSide * f0.nx; // wall -> centre normal at the kart
+            const nZ = -jSide * f0.nz;
+            const noseX = Math.cos(state.yaw);
+            const noseZ = Math.sin(state.yaw);
+            const dir = noseX * f0.tx + noseZ * f0.tz >= 0 ? 1 : -1; // least turn
+            const targetYaw = Math.atan2(f0.tz * dir, f0.tx * dir);
+            const step = WALL.unstickYawRate * h;
+            state.yaw += clamp(wrapPi(targetYaw - state.yaw), -step, step);
+            state.r = 0;
+            state.x += nX * WALL.unstickNudge * h;
+            state.z += nZ * WALL.unstickNudge * h;
+          }
+        } else {
+          state._jamT = 0; // in free space, nothing to unstick
+        }
+      } else {
+        state._jamT = 0; // moving or crashing: no assist
+      }
+
       const cosY = Math.cos(state.yaw);
       const sinY = Math.sin(state.yaw);
 
@@ -139,6 +183,18 @@ function impulse(state, j, nX, nZ, offX, offZ) {
   state.r += (offX * (j * nZ) - offZ * (j * nX)) / V.yawInertia;
 }
 
+/** Wrap an angle into [-pi, pi). */
+function wrapPi(a) {
+  while (a >= Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+/** Clamp v into [lo, hi]. */
+function clamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
 /** A crashing head-on slam: forward flip + tumble + heavy speed scrub. */
 function crash(state, closing, offX, offZ, nInX, nInZ, kEff) {
   state.crashT = state.crashDur = WALL.crashDuration * (0.85 + 0.35 * Math.min(1, closing / 20));
@@ -152,8 +208,21 @@ function crash(state, closing, offX, offZ, nInX, nInZ, kEff) {
   // scrub speed hard - this is a crash, not a scrape
   state.vx *= WALL.crashSpeedKeep;
   state.vy *= 0.2;
-  // and bounce off the wall so the tumble reads clearly
-  impulse(state, ((1 + 0.4) * closing) / kEff, nInX, nInZ, offX, offZ);
+  // bounce off the wall. The restitution impulse MUST be derived from the
+  // POST-scrub contact velocity: impulsing the original closing speed
+  // after the scrub fired the kart back across the circuit FASTER than it
+  // arrived (energy out of nothing). Bounded by the scrubbed approach speed
+  // times the crash restitution, the kart now bounces off a few m/s, stays
+  // near the wall and slides to a stop.
+  const cosY = Math.cos(state.yaw);
+  const sinY = Math.sin(state.yaw);
+  const wx = state.vx * cosY - state.vy * sinY;
+  const wz = state.vx * sinY + state.vy * cosY;
+  const vn = (wx - state.r * offZ) * nInX + (wz + state.r * offX) * nInZ;
+  const closingNow = -vn;
+  if (closingNow > 0) {
+    impulse(state, ((1 + WALL.crashBounce) * closingNow) / kEff, nInX, nInZ, offX, offZ);
+  }
   state.crashCooldown = WALL.crashCooldown;
   state.wallPulse = Math.max(state.wallPulse || 0, closing);
 }

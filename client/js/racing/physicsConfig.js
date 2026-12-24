@@ -143,6 +143,7 @@ export const PHYSICS = {
     crashSpeed: 12.0,       // closing speed that counts as a crashing slam [m/s]
     crashFrontal: 0.65,     // how nose-on the hit must be for the flip (fwd . into-wall) [-]
     crashSpeedKeep: 0.22,   // forward speed kept through a crash [-]
+    crashBounce: 0.35,      // restitution of the crash bounce, applied to the POST-scrub speed [-]
     crashSpin: 2.6,         // tumble yaw rate [rad/s]
     crashDuration: 1.15,    // time the kart stays crashed / tumbling [s]
     crashPop: 3.2,          // vertical pop that throws the kart into the flip [m/s]
@@ -151,6 +152,10 @@ export const PHYSICS = {
     wobbleMax: 8.0,         // closing speed mapping to full wobble amplitude [m/s]
     wobbleDuration: 0.9,   // base balance-loss duration [s]
     wobbleGripLoss: 0.22,   // grip reduction at full wobble [-]
+    unstickAfter: 1.5,      // standstill-by-the-wall time before the marshal nudge [s]
+    unstickYawRate: 1.6,    // nose-to-tangent rotation rate of the nudge [rad/s]
+    unstickNudge: 0.7,      // walk-it-off-the-wall nudge speed [m/s]
+    unstickNear: 3.5,       // how close to the barrier counts as "by the wall" [m]
   },
 
   // ---- cosmetic gearbox (display only, physics stay gear-independent) -----------

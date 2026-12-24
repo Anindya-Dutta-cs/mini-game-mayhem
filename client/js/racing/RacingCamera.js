@@ -22,7 +22,10 @@ export class RacingCamera {
     this.pos = new THREE.Vector3(0, 8, -14);
     this.look = new THREE.Vector3();
     this.t = 0;
-    this.shake = 0;
+    // NB: this must NOT be called `shake` - an instance field named like the
+    // shake() method shadows the prototype method and every impact kick
+    // would throw "shake is not a function" (it did, silently, until now).
+    this.shakeAmt = 0;
     this._desired = new THREE.Vector3();
     this._lookTarget = new THREE.Vector3();
   }
@@ -79,24 +82,24 @@ export class RacingCamera {
       this.camera.position.z += (Math.random() - 0.5) * shakeAmt;
     }
     // impact shake (wall hits, crashes): kicked via shake(), decays fast
-    if (this.shake > 0.001) {
-      const a = this.shake * 0.32;
+    if (this.shakeAmt > 0.001) {
+      const a = this.shakeAmt * 0.32;
       this.camera.position.x += (Math.random() - 0.5) * a;
       this.camera.position.y += (Math.random() - 0.5) * a * 0.7;
       this.camera.position.z += (Math.random() - 0.5) * a;
-      this.shake *= Math.exp(-5.5 * dt);
+      this.shakeAmt *= Math.exp(-5.5 * dt);
     }
   }
 
   /** Kick the camera: wall scrape ~0.2-0.5, head-on crash ~1.1. */
   shake(amount) {
-    this.shake = Math.min(1.2, this.shake + amount);
+    this.shakeAmt = Math.min(1.2, this.shakeAmt + amount);
   }
 
   /** Hard reset (new race / grid). */
   reset(carPos) {
     this.t = 0;
-    this.shake = 0;
+    this.shakeAmt = 0;
     if (carPos) {
       this.pos.set(carPos.x - 9, carPos.y + 4, carPos.z - 9);
       this.look.set(carPos.x, carPos.y, carPos.z);

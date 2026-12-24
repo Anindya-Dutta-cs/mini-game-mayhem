@@ -633,9 +633,21 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
 .rh-lap span, .rh-pos span { font-size: 13px; color: var(--muted); }
 .rh-timer { font-family: ui-monospace, monospace; font-size: 22px; }
 
+.rh-map {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  background: rgba(10, 14, 30, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px;
+  backdrop-filter: blur(8px);
+}
+.rh-map canvas { display: block; width: 168px; height: 132px; }
+
 .rh-standings {
   position: absolute;
-  top: 84px;
+  top: 176px;
   right: 16px;
   width: 190px;
   background: rgba(10, 14, 30, 0.72);

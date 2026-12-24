@@ -197,7 +197,9 @@ function ribbon(N, edges, color, keep = () => true) {
 
 /** One continuous wall per side, offset by the smooth shared barrier limits.
  *  These are the exact curves the physics clamps against, so the visible
- *  wall and the collision wall are the same object - smooth everywhere. */
+ *  wall and the collision wall are the same object - smooth everywhere.
+ *  The wall casts shadows onto the road (the racing sun rides along with
+ *  the camera - see RaceLighting), so the barrier reads as a solid object. */
 function barrier(track, side) {
   const limit = side > 0 ? track.barrierLeft : track.barrierRight;
   const N = track.samples.length;
@@ -208,7 +210,10 @@ function barrier(track, side) {
   }
   const M = pts.length;
   const p = (i, h) => [pts[i % M].x, pts[i % M].y + h, pts[i % M].z];
-  return ribbon(M, (i) => [p(i, 0), p(i, 0.9)], (i) => (Math.floor(i / 6) % 2 ? 0x364fc7 : 0xdae0e6));
+  const mesh = ribbon(M, (i) => [p(i, 0), p(i, 0.9)], (i) => (Math.floor(i / 6) % 2 ? 0x364fc7 : 0xdae0e6));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 let _checker = null;

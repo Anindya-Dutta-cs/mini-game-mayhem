@@ -19,7 +19,8 @@ npm start
 | W | Accelerate (progressive) |
 | S | Brake — and reverse when (nearly) stopped |
 | A / D | Steer (speed-sensitive authority) |
-| SPACE | Drift / handbrake (reduced rear grip → controlled oversteer) |
+| SPACE / SHIFT | Drift / handbrake (reduced rear grip → controlled oversteer) |
+| R | Reset the car onto the track centreline facing the racing direction |
 | F3 | Debug telemetry overlay |
 
 ## How it works
@@ -64,6 +65,40 @@ between physics steps):
 Every tunable lives in **`client/js/racing/physicsConfig.js`** with units and
 comments — see "Tuning" below.
 
+### Walls, crashes & recovery
+
+The barrier is a real collision partner: the whole kart body is a hitbox of
+sample points, and contacts resolve as rigid-body impulses at the deepest
+point (with the yaw torque arm):
+
+- a light **skim** bounces off and throws the kart off balance (a decaying
+  wobble it must catch) instead of dead-stopping;
+- **grinding** along the wall only cancels the velocity digging into it plus
+  a light scrape — the kart slides, it never sticks;
+- a head-on **slam** crashes the kart: speed scrubs hard, the kart pops into
+  a ballistic hop with a spin, tumbles dazed for ~1.2 s and then hands back
+  control. The bounce is a restitution impulse computed from the
+  **post-scrub** contact velocity, so the kart can never leave the wall
+  faster than it arrived (a crash dissipates energy, it never creates it —
+  `wall.crashBounce` in the config);
+- a kart left **nose-jammed** at a standstill gets a marshal's nudge: after
+  `wall.unstickAfter` seconds the nose eases onto the track tangent and a
+  small nudge walks it off the wall — full throttle always has somewhere to
+  go;
+- **R** resets onto the centreline at the current s (lap progress kept, pose
+  and motion zeroed) — the standard escape from any self-inflicted geometry.
+
+### Presentation
+
+- **Race light rig** (`RaceLighting.js`): a warm low sun that follows the
+  camera target each frame (shadow frustum rides along with the action), a
+  wide ±85 m ortho shadow map at 2048², a cool sky/ground fill, and ACES
+  filmic tone mapping — saved and restored with the race. The barrier bands
+  cast shadows onto the road, so the walls read as solid objects.
+- **Mini-map** (`RacingHUD`): the circuit outline, the start/finish tick,
+  rival cars in their palette colours and the local car as a bright dot
+  with a heading tick — top-right, redrawn at 15 Hz.
+
 ### Tracks
 
 Two original circuits (never copied from any real/licensed layout), defined
@@ -102,17 +137,18 @@ banks a lap when every checkpoint was crossed in order **on the track**.
 client/js/racing/           (shared with the server where noted)
   physicsConfig.js          all tunables, documented (shared)
   TireModel.js              Pacejka + friction ellipse (shared)
-  VehiclePhysics.js         bicycle model, aero, transfer, drift, air (shared)
+  VehiclePhysics.js         bicycle model, aero, transfer, drift, air, crash (shared)
   TrackData.js              the two circuits (shared)
   TrackMath.js              spline/arc-length/height/surface/queries (shared)
   LapTracker.js             ordered checkpoint + lap validation (shared)
-  TrackAdapter.js           physics terrain adapter: ground/boost/walls
+  TrackAdapter.js           physics terrain adapter: ground/boost/walls (shared)
   TrackManager.js           circuit cache
   VehicleController.js      input smoothing + fixed 120 Hz accumulator
+  RaceLighting.js           the race light rig (follow-sun, shadows, ACES)
   TrackGenerator.js         procedural Three.js circuit
   FormulaCar.js             placeholder F1 car, animated by the physics
   RacingCamera.js           chase cam (FOV/height/distance by speed)
-  RacingHUD.js              lap/pos/timer/speed/gear/standings/leaderboard
+  RacingHUD.js              lap/pos/timer/speed/gear/standings/mini-map/leaderboard
   LapManager.js             client-side lap timing (same rules as the server)
   RacingGame.js             the mode controller
 client/js/games/grand-prix.js   registry adapter (build/apply/reset)
@@ -137,7 +173,9 @@ All knobs are in `client/js/racing/physicsConfig.js`:
 | Faster recovery | `drift.releaseRate`, `drift.releaseYawRate` | `drift.slideDamp` |
 | Easier launch | `engine.launchForceCap` | — |
 | Bigger jumps | `TrackData.ramps[].height` | `airborne.landImpactHard` |
-| Boost strength | `boost.force`, `boost.duration` | `boost.speedFactorCap` |
+| Softer crash bounce | `wall.crashBounce`↓ | — |
+| Longer crash daze | `wall.crashDuration` | — |
+| Quicker marshal nudge | `wall.unstickAfter`↓ | — |
 
 ## Testing
 
@@ -150,7 +188,10 @@ npm run test:racing   # track integrity + physics suite + real-server multiplaye
 - `test/racing-physics.js` — acceleration, braking, reverse, steering at low
   and high speed, understeer, drift/countersteer/release, ramps/landing,
   boost re-entry rules, ordered-lap validation incl. cheating attempts,
-  30 s random-input stability.
+  30 s random-input stability, crash energy bounds (the kart may never leave
+  the wall faster than it arrived, and reverse always escapes the crash
+  site), angled-crash recovery, the marshal nudge, SHIFT drift input and the
+  R reset (centreline placement + zeroed motion).
 - `test/racing-race.js` — real server + 8 bot racers: grid, countdown,
   finishing order, checkpoint cutter and backwards crosser denied, mid-race
   disconnect cleanup, leaderboard, return to hub.

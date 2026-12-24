@@ -29,13 +29,15 @@ export class VehicleController {
     this.finished = false;
   }
 
-  /** Read the shared key set (W/A/S/D + arrows + space). */
+  /** Read the shared key set (W/A/S/D + arrows + space/shift). */
   readKeys(keys) {
     const up = keys.has('KeyW') || keys.has('ArrowUp');
     const down = keys.has('KeyS') || keys.has('ArrowDown');
     const left = keys.has('KeyA') || keys.has('ArrowLeft');
     const right = keys.has('KeyD') || keys.has('ArrowRight');
-    const drift = keys.has('Space');
+    // Drift on SPACE or SHIFT (either hand): both feed the same ramped
+    // handbrake input channel.
+    const drift = keys.has('Space') || keys.has('ShiftLeft') || keys.has('ShiftRight');
 
     // Opposite keys cancel out (no unstable multi-press behaviour).
     // Steer sign: positive steer turns the sim CCW (physics body frame is
@@ -95,6 +97,39 @@ export class VehicleController {
       yaw: lerpAngle(this.prev.yaw, s.yaw, a),
       state: s,
     };
+  }
+
+  /**
+   * Reset onto the track centreline facing the racing direction (R key).
+   * Uses the centreline point at the car's current s, so lap progress is
+   * neither gained nor lost - only the pose and motion are normalised:
+   * velocities, spin and crash/wobble state all go to zero. The interpolated
+   * render pose is re-anchored so the car does not streak across a frame.
+   */
+  resetToTrack(trackMath) {
+    const s = this.state;
+    const p = trackMath.worldToTrack(s.x, s.z);
+    const f = trackMath.sampleAt(trackMath.toAbsS(p.s));
+    s.x = f.x;
+    s.z = f.z;
+    s.y = f.y;
+    s.yaw = Math.atan2(f.tz, f.tx); // onto the racing direction
+    s.vx = 0;
+    s.vy = 0;
+    s.r = 0;
+    s.vyUp = 0;
+    s.steer = 0;
+    s.driftGrip = 1;
+    s.onGround = true;
+    s.crashT = 0;
+    s.crashCooldown = 0;
+    s.wobT = 0;
+    s._wallTouch = false;
+    s._jamT = 0;
+    this.prev.x = s.x;
+    this.prev.z = s.z;
+    this.prev.y = s.y;
+    this.prev.yaw = s.yaw;
   }
 
   /** Display helpers. */

@@ -72,6 +72,7 @@ export function createVehicleState({ x, z, yaw }) {
     wobPhase: 0,                // wobble flutter phase [rad]
     wallPulse: 0,              // wall impact severity for the client (sfx/shake)
     _wallTouch: false,          // a hitbox point is currently in wall contact
+    _jamT: 0,                    // standstill-in-wall-contact timer (marshal nudge)
     // telemetry (filled each step, also used by the debug HUD)
     tel: {
       ax: 0, ay: 0, alphaF: 0, alphaR: 0, FyF: 0, FyR: 0, FxF: 0, FxR: 0,

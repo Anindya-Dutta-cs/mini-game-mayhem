@@ -67,11 +67,18 @@ tires, friction-ellipse combined grip, aero downforce, weight transfer and a
 handbrake drift that emerges from the tire model (SPACE or SHIFT). Wall
 contacts resolve as rigid-body impulses — skims wobble, grinds slide, head-on
 slams crash into a tumble and hand back control — with a marshal nudge for
-jammed karts and an **R** reset onto the track. The race light rig rides
-along with the action (long shadows, ACES tone mapping) and a top-right
-mini-map tracks every car on the circuit. The server authoritatively
-validates ordered checkpoints and laps. Full details, physics equations and
-tuning guide: **[docs/RACING.md](docs/RACING.md)**.
+jammed karts and an **R** reset onto the track. Cars collide with each other
+too: the server tests every pair as oriented boxes and trades bounded contact
+impulses, so wheel-to-wheel racing and punts are physical. The engine note is
+a **procedurally synthesized V12** — a 12-cylinder firing loop that scales
+with the tach, a screaming high-rev wail, throttle-following exhaust load and
+overrun crackle on lift-off. The race light rig rides along with the action
+(long shadows, ACES tone mapping) and a top-right mini-map tracks every car
+on the circuit. The server authoritatively validates ordered checkpoints
+and laps; after the winner crosses, cars that never move are retired with a
+**DNF** (zero points) and the race returns the whole lobby with the final
+scoreboard. Full details, physics equations and tuning guide:
+**[docs/RACING.md](docs/RACING.md)**.
 
 ## Lobby System
 
@@ -120,7 +127,7 @@ scripts/check.js        Repo-wide syntax check
 | C→S | `player:input` `{mx, mz, j, aim}` | Move vector / jump / aim (50ms heartbeat) |
 | C→S | `game:action` `{aim}` | Game action (sumo push / throw snowball) — validated server-side |
 | C→S | `race:start` / `race:car` `{x,y,z,yaw,vx,vz,…}` | Grand Prix: host launches the race / car-state heartbeat (server validates laps itself) |
-| S→C | `race:lap` / `race:cp` / `race:finish` | Grand Prix race events |
+| S→C | `race:lap` / `race:cp` / `race:finish` / `race:dnf` / `race:bump` | Grand Prix race events (retirements, car-to-car impulses) |
 | C→S | `chat:send` `{text}` | Lobby chat |
 | S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state |
 | S→C | `lottery:turn` / `lottery:result` / `lottery:complete` | Wheel flow |
@@ -156,10 +163,3 @@ npm run check           # Syntax check only
 node test/simulate.js   # Game logic simulation only
 node test/smoke.js      # Integration smoke test only (auto-starts and stops a real server)
 ```
-
-## Roadmap
-
-- [ ] In-game quick chat and emotes
-- [ ] Reconnect on disconnect, free spectate camera
-- [ ] Room customization (disable specific games, round count, durations)
-- [ ] More mini games (one file each, following the guide above)

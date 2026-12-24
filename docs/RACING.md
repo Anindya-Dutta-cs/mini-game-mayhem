@@ -88,6 +88,33 @@ point (with the yaw torque arm):
 - **R** resets onto the centreline at the current s (lap progress kept, pose
   and motion zeroed) — the standard escape from any self-inflicted geometry.
 
+### Car-to-car contact
+
+Cars collide with each other, not just the barriers. On every server tick the
+authoritative race tests each pair of cars as **oriented boxes** (half
+extents from the shared `bump` config) with a separating-axis test. An
+overlap resolves into one **bounded impulse per car along the contact
+normal** — equal masses, partial restitution — plus a minimum separation
+push for stationary piles so nothing interpenetrates. The impulses are
+broadcast as `race:bump`; each client applies only its own (converted into
+the body frame, capped, with a touch of balance wobble for feedback), so
+being punted knocks you wide but never spins you into a scripted crash.
+Every pair has a cooldown, so a grinding pair trades impulses at a sane rate
+instead of one per tick.
+
+### Race end & DNF
+
+The race ends when every car has crossed the line (the normal case) — the
+lobby then returns to the RACE RESULT scoreboard and the final standings.
+After the winner is decided a watch runs: a car that has **not moved at all**
+(`dnfStationaryS` of standstill — no position delta and no reported speed)
+is retired with a **DNF** — shown in the live standings and the final
+leaderboard instead of a place, and scoring **zero points** (a retirement
+never out-scores a car still racing). Once every remaining car is finished
+or DNF the race ends for everyone and the lobby returns with the final
+scoreboard — no waiting out the finish-grace window for parked cars. Cars
+still actively racing keep the usual 25 s grace to cross.
+
 ### Presentation
 
 - **Race light rig** (`RaceLighting.js`): a warm low sun that follows the
@@ -98,6 +125,19 @@ point (with the yaw torque arm):
 - **Mini-map** (`RacingHUD`): the circuit outline, the start/finish tick,
   rival cars in their palette colours and the local car as a bright dot
   with a heading tick — top-right, redrawn at 15 Hz.
+- **V12 engine audio** (`V12Engine.js`): a fully synthesized naturally
+  aspirated V12 (no audio assets). A looped 720-degree firing-train buffer
+  (12 shaped combustion pulses with per-cylinder jitter) is varispeed'd by
+  playbackRate, so every harmonic scales with the tach — the idle growl at
+  ~1,000 rpm through the scream at 12,000. A soft-clip waveshaper adds the
+  mechanical snarl, a peaking filter riding ~2x the firing frequency opens
+  with revs (the wail), the exhaust lowpass follows throttle (cruise is
+  muffled, full throttle opens up), a sawtooth at the cycle rate keeps the
+  low-order body under the firing tone, and band-passed noise breathes with
+  the intake. Snapping off the throttle at high revs fires overrun pops, and
+  every gear shift gets a click plus a momentary torque dip (the cosmetic
+  gearbox already drops the RPM at each upshift, so the firing rate falls
+  exactly like a real shift).
 
 ### Tracks
 
@@ -128,7 +168,8 @@ banks a lap when every checkpoint was crossed in order **on the track**.
   local car softly reconciles toward the server (snap > 25 m, ease ≤ 10%/tick).
 - One race per lobby (`server/racing/RaceLobbyManager.js`), max 8 cars, all
   events scoped to the lobby's socket room. Disconnects remove the car; the
-  race ends when everyone finishes (or 25 s after the winner).
+  race ends when everyone finishes or is retired (DNF) — or 25 s after the
+  winner for cars still racing.
 - The server runs the race logic on the existing fixed 20 Hz round tick.
 
 ### Module map
@@ -147,6 +188,8 @@ client/js/racing/           (shared with the server where noted)
   RaceLighting.js           the race light rig (follow-sun, shadows, ACES)
   TrackGenerator.js         procedural Three.js circuit
   FormulaCar.js             placeholder F1 car, animated by the physics
+  V12Engine.js              procedural V12 engine audio (firing loop, wail,
+                          throttle load, overrun crackle, shifts)
   RacingCamera.js           chase cam (FOV/height/distance by speed)
   RacingHUD.js              lap/pos/timer/speed/gear/standings/mini-map/leaderboard
   LapManager.js             client-side lap timing (same rules as the server)
@@ -176,11 +219,13 @@ All knobs are in `client/js/racing/physicsConfig.js`:
 | Softer crash bounce | `wall.crashBounce`↓ | — |
 | Longer crash daze | `wall.crashDuration` | — |
 | Quicker marshal nudge | `wall.unstickAfter`↓ | — |
+| Harder car-to-car punts | `bump.restitution`↑ | `bump.impulseCap` |
+| Faster DNF cutoff | `RACE.dnfStationaryS`↓ | `RACE.dnfAfterWinnerS`↓ |
 
 ## Testing
 
 ```
-npm run test:racing   # track integrity + physics suite + real-server multiplayer race
+npm run test:racing   # track integrity + physics suite + collisions/DNF + real-server race
 ```
 
 - `test/racing-track.js` — no self-intersections, sane lengths, ordered
@@ -192,9 +237,16 @@ npm run test:racing   # track integrity + physics suite + real-server multiplaye
   the wall faster than it arrived, and reverse always escapes the crash
   site), angled-crash recovery, the marshal nudge, SHIFT drift input and the
   R reset (centreline placement + zeroed motion).
+- `test/racing-collisions.js` — oriented-box contact: one bounded,
+  separating impulse pair per overlap, pair cooldown, distant cars never
+  bump, closing-speed impulses capped, the DNF watch (retirement after the
+  winner, movers never retired, race-over-once-all-DNF) and the client
+  `applyBump` frame conversion + cap.
 - `test/racing-race.js` — real server + 8 bot racers: grid, countdown,
   finishing order, checkpoint cutter and backwards crosser denied, mid-race
-  disconnect cleanup, leaderboard, return to hub.
+  disconnect cleanup, leaderboard, return to hub; plus a second race where
+  parked cars are retired with DNF (zero points) and the race ends right
+  after the last finisher instead of the finish-grace window.
 
 ## Adding a circuit
 

@@ -666,6 +666,9 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
 .rh-srow.me .rh-sn { color: var(--accent); }
 .rh-srow.fin { opacity: 0.55; }
 .rh-srow.fin .rh-sl { color: #51cf66; }
+.rh-srow.dnf { opacity: 0.5; }
+.rh-srow.dnf .rh-sn { text-decoration: line-through; }
+.rh-srow.dnf .rh-sl { color: #ff6b6b; }
 
 .rh-times {
   position: absolute;
@@ -803,6 +806,9 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
 .rh-lrow.champion { background: rgba(255, 212, 59, 0.14); outline: 1px solid rgba(255, 212, 59, 0.5); }
 .rh-lrow .rh-medal { width: 40px; font-weight: 900; color: var(--muted); }
 .rh-lrow.champion .rh-medal { color: var(--accent); }
+.rh-lrow.dnf .rh-medal { color: #ff6b6b; }
+.rh-lrow.dnf .rh-lname { opacity: 0.75; }
+.rh-lrow.dnf .rh-ltime { color: #ff6b6b; }
 .rh-lrow .rh-lname { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rh-lrow .rh-ltime { font-family: ui-monospace, monospace; font-size: 13px; color: var(--muted); }
 .rh-board-note { color: var(--muted); font-size: 12px; }

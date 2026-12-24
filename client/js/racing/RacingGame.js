@@ -21,6 +21,7 @@ import { RacingHUD } from './RacingHUD.js';
 import { LapManager } from './LapManager.js';
 import { RaceLighting } from './RaceLighting.js';
 import { RACE, PHYSICS } from './physicsConfig.js';
+import { V12Engine } from './V12Engine.js';
 import { Sfx } from '../sfx.js';
 
 export class RacingGame {
@@ -110,6 +111,8 @@ export class RacingGame {
     this._crashWas = 0;
     this._rHeld = false; // R key edge state (reset to track)
     this._resetCd = 0;  // R key cooldown [s]
+    this.engine = new V12Engine(); // the V12 (started at the green light)
+    this._gearWas = null;           // cosmetic gear edge for shift feedback
   }
 
   isSpectating() {
@@ -184,7 +187,16 @@ export class RacingGame {
           }
         }
         // engine + wall feedback
-        Sfx.engineUpdate(d.rpm * 0.6 + Math.min(0.4, d.kmh / 420), d.drifting);
+        // The V12 drive: RPM fraction, throttle load and the shift edges
+        // feed the engine audio (the cosmetic gearbox drops the RPM at each
+        // upshift, so the firing rate falls exactly like a real shift).
+        if (this.engine) {
+          this.engine.update({ rpm: d.rpm, throttle: me.input.throttle });
+          if (this._gearWas != null && d.gear !== this._gearWas && typeof d.gear === 'number') {
+            this.engine.shift();
+          }
+          this._gearWas = d.gear;
+        }
         if (st.wallPulse > 0) {
           Sfx.wallHit(st.wallPulse);
           this.camera.shake(Math.min(0.55, 0.08 + st.wallPulse * 0.045));
@@ -272,12 +284,12 @@ export class RacingGame {
     if (this.controller) {
       this.controller.frozen = false;
       this.lapManager.begin(performance.now());
-      Sfx.engineStart();
+      this.engine.start();
     }
     this.hud.countdown(0); // GO!
   }
 
-  /** Server race events: race:lap / race:cp / race:finish. */
+  /** Server race events: race:lap / race:cp / race:finish / race:dnf / race:bump. */
   raceEvent(type, data) {
     if (!this.active) return;
     const mine = data && data.id === this.scene.localId;
@@ -292,9 +304,34 @@ export class RacingGame {
         if (this.controller) this.controller.finished = true;
         this.hud.flash(data.place === 1 ? 'WINNER!' : `FINISH · P${data.place}`, 2600);
         Sfx.win();
-        Sfx.engineStop();
+        this.engine.stop();
       } else if (this.names[data.id]) {
         this.hud.flash(`${this.names[data.id]} finished`, 1400);
+      }
+    } else if (type === 'dnf') {
+      // The server retired a car that never moved after the winner.
+      if (mine) {
+        if (this.controller) this.controller.finished = true;
+        this.hud.flash('DID NOT FINISH', 2400);
+        Sfx.eliminated();
+        this.engine.stop();
+      } else if (this.names[data.id]) {
+        this.hud.flash(`${this.names[data.id]} retired · DNF`, 1400);
+      }
+    } else if (type === 'bump') {
+      // Car-to-car contact: apply only the local car's impulse (the server
+      // computed one bounded impulse per side of the pair).
+      const sev = (data && data.sev) || 1;
+      if (this.controller && this.running && !this.controller.finished) {
+        if (data && data.a === this.scene.localId) {
+          this.controller.applyBump(data.jax, data.jaz, sev);
+        } else if (data && data.b === this.scene.localId) {
+          this.controller.applyBump(data.jbx, data.jbz, sev);
+        } else {
+          return; // not our contact: no feedback for our car
+        }
+        Sfx.bump(sev);
+        this.camera.shake(Math.min(0.85, 0.12 + sev * 0.06));
       }
     }
   }
@@ -303,7 +340,7 @@ export class RacingGame {
   showResults(results) {
     if (!this.active || !this.hud) return;
     this.hud.leaderboard(results, this.names);
-    Sfx.engineStop();
+    this.engine.stop();
   }
 
   /* ------------------------------------------------------------ teardown */
@@ -319,7 +356,7 @@ export class RacingGame {
       this.lighting.dispose();
       this.lighting = null;
     }
-    Sfx.engineStop();
+    this.engine.stop();
     if (this.hud) {
       this.hud.hide();
       this.hud.removeLeaderboard();

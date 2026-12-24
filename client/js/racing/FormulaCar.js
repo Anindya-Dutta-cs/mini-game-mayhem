@@ -415,17 +415,21 @@ export function buildCar(colorHex) {
   roll.add(rainLight);
 
   // --- 8. Wishbone Suspension Arms (Front & Rear) ---
+  // The wheel hubs sit at the PHYSICS axle positions: front x = +1.65
+  // (vehicle.cgToFrontAxle), rear x = -1.75 (vehicle.cgToRearAxle), half
+  // track 0.82 (vehicle.trackWidth 1.62) - so what you see roll is where
+  // the model actually grips.
   const suspSpecs = [
-    // Front upper & lower
+    // Front upper & lower (hub at [1.65, 0.34, 0.82])
     [[1.52, 0.35, 0.08], [1.65, 0.34, 0.82], 0.022],
     [[1.95, 0.30, 0.08], [1.65, 0.34, 0.82], 0.020],
     [[1.52, 0.18, 0.12], [1.65, 0.26, 0.82], 0.022],
     [[1.98, 0.17, 0.10], [1.65, 0.26, 0.82], 0.020],
-    // Rear upper & lower
-    [[-1.35, 0.38, 0.16], [-1.55, 0.36, 0.86], 0.024],
-    [[-1.78, 0.34, 0.14], [-1.55, 0.36, 0.86], 0.022],
-    [[-1.32, 0.18, 0.20], [-1.55, 0.26, 0.86], 0.024],
-    [[-1.78, 0.18, 0.18], [-1.55, 0.26, 0.86], 0.022],
+    // Rear upper & lower (hub at [-1.75, 0.34, 0.82])
+    [[-1.38, 0.40, 0.16], [-1.75, 0.36, 0.82], 0.024],
+    [[-1.86, 0.36, 0.14], [-1.75, 0.36, 0.82], 0.022],
+    [[-1.35, 0.20, 0.22], [-1.75, 0.26, 0.82], 0.024],
+    [[-1.92, 0.18, 0.18], [-1.75, 0.26, 0.82], 0.022],
   ];
   for (const [p1, p2, r] of suspSpecs) {
     addStrut(roll, p1, p2, r, carbon);
@@ -433,12 +437,20 @@ export function buildCar(colorHex) {
   }
 
   // --- 9. Wheels (Pirelli Sidewalls, Rims, Brake Discs, Wheel Covers) ---
+  // A wheel is a disc whose PLANE contains forward (+X) and up (+Y): its
+  // axle runs along local Z (the car's left-right). CylinderGeometry's axis
+  // is +Y, so each wheel part is rotated about X by 90 deg to bring the
+  // axle onto Z (rotateZ would leave the axle pointing along the nose -
+  // coins facing forward, the original mis-placement).
+  // Wheel centres sit at the physics axle x (a = +1.65 front, b = -1.75
+  // rear) and half track 0.82, at hub height WHEEL_R so the tire touches
+  // the ground (the car group origin is the ground plane under the CG).
   const wheels = [];
   const layout = [
     { x: 1.65, z: 0.82, w: 0.34, front: true },
     { x: 1.65, z: -0.82, w: 0.34, front: true },
-    { x: -1.55, z: 0.86, w: 0.42, front: false },
-    { x: -1.55, z: -0.86, w: 0.42, front: false },
+    { x: -1.75, z: 0.82, w: 0.42, front: false },
+    { x: -1.75, z: -0.82, w: 0.42, front: false },
   ];
 
   for (const w of layout) {
@@ -447,15 +459,15 @@ export function buildCar(colorHex) {
     const spinG = new THREE.Group();
 
     const treadGeo = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, w.w * 0.78, 24, 1, true);
-    treadGeo.rotateZ(Math.PI / 2);
+    treadGeo.rotateX(Math.PI / 2);
     const tread = track(new THREE.Mesh(treadGeo, tireMat));
 
     const sideGeo = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, w.w, 24);
-    sideGeo.rotateZ(Math.PI / 2);
+    sideGeo.rotateX(Math.PI / 2);
     const tireSide = track(new THREE.Mesh(sideGeo, sidewallMat));
 
     const coverGeo = new THREE.CylinderGeometry(0.23, 0.23, w.w + 0.02, 18);
-    coverGeo.rotateZ(Math.PI / 2);
+    coverGeo.rotateX(Math.PI / 2);
     const wheelCover = new THREE.Mesh(coverGeo, rimMat);
 
     const discMat = new THREE.MeshStandardMaterial({
@@ -464,9 +476,9 @@ export function buildCar(colorHex) {
       emissive: 0xff5e00,
       emissiveIntensity: 0,
     });
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, w.w + 0.05, 14), discMat);
-    disc.rotation.z = Math.PI / 2;
-    disc.rotation.y = Math.PI / 2;
+    const discGeo = new THREE.CylinderGeometry(0.19, 0.19, w.w + 0.05, 14);
+    discGeo.rotateX(Math.PI / 2);
+    const disc = new THREE.Mesh(discGeo, discMat);
 
     spinG.add(tread, tireSide, wheelCover, disc);
     yawG.add(spinG);
@@ -495,12 +507,14 @@ export function buildCar(colorHex) {
  */
 export function updateVisual(parts, st, dt) {
   const tel = st.tel || {};
-  // wheel spin from forward speed; reverse spins backwards
+  // wheel spin from forward speed; reverse spins backwards. The wheel axle
+  // is local Z, and a wheel rolling forward (+X) rotates clockwise seen
+  // from its +Z (left) side, which is the NEGATIVE direction about +Z.
   parts.spin += (st.vx / WHEEL_R) * dt;
   // steering on the front wheels (physics yaw is CCW-positive -> three.js -)
   const steerA = -(st.steer || 0);
   for (const w of parts.wheels) {
-    w.spinG.rotation.x = parts.spin;
+    w.spinG.rotation.z = -parts.spin;
     if (w.front) w.yawG.rotation.y = steerA;
     if (w.disc) w.disc.material.emissiveIntensity = st.brakeGlow ? 1.4 : 0;
   }

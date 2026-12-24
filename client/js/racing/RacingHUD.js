@@ -4,9 +4,9 @@
 // Top: lap counter, race timer, live position. Top-right: the mini-map
 // (circuit outline + live car dots). Right: live standings. Bottom: speed
 // (km/h), cosmetic gear + RPM bar and the drift indicator. Centre flashes
-// for countdown, checkpoints, laps, crashes and the finish; a full-screen
-// leaderboard at the end; an F3 debug panel with live vehicle dynamics
-// telemetry.
+// for countdown, checkpoints, laps, crashes, the finish and DNF; a full-screen
+// leaderboard at the end (DNF rows retire in red); an F3 debug panel with
+// live vehicle dynamics telemetry.
 //
 // Client-only module (DOM).
 // =============================================================================
@@ -105,10 +105,10 @@ export class RacingHUD {
     }
     this.$standings.innerHTML = cars.slice(0, 8).map((c) => {
       const name = escape(names[c.id] || '??');
-      const state = c.fin ? 'fin' : '';
+      const state = c.fin ? 'fin' : c.dnf ? 'dnf' : '';
       return `<div class="rh-srow${c.id === myId ? ' me' : ''} ${state}">
-        <span class="rh-sp">${c.pos}</span><span class="rh-sn">${name}</span>
-        <span class="rh-sl">${c.fin ? 'FIN' : `L${Math.min(c.lap + 1, g.laps)}`}</span></div>`;
+        <span class="rh-sp">${c.dnf ? '' : c.fin ? '' : c.pos}</span><span class="rh-sn">${name}</span>
+        <span class="rh-sl">${c.fin ? 'FIN' : c.dnf ? 'DNF' : `L${Math.min(c.lap + 1, g.laps)}`}</span></div>`;
     }).join('');
   }
 
@@ -121,7 +121,7 @@ export class RacingHUD {
     if (Number.isFinite(last)) this.$last.textContent = `LAST ${fmtTime(last)}`;
   }
 
-  /** Big centre flash (checkpoint, lap, GO!, finish...). */
+  /** Big centre flash (checkpoint, lap, GO!, finish, DNF...). */
   flash(text, ms = 1500) {
     this.$center.textContent = text;
     this.$center.classList.remove('anim');
@@ -142,8 +142,8 @@ export class RacingHUD {
   leaderboard(results, names) {
     const rows = results.map((r, i) => {
       const name = escape(names[r.id] || '??');
-      const medal = ['1st', '2nd', '3rd'][i] || `${i + 1}th`;
-      return `<div class="rh-lrow${i === 0 ? ' champion' : ''}">
+      const medal = r.dnf ? 'DNF' : (['1st', '2nd', '3rd'][i] || `${i + 1}th`);
+      return `<div class="rh-lrow${i === 0 && !r.dnf ? ' champion' : ''}${r.dnf ? ' dnf' : ''}">
         <span class="rh-medal">${medal}</span>
         <span class="rh-lname">${name}</span>
         <span class="rh-ltime">${escape(r.detail || '')}</span></div>`;

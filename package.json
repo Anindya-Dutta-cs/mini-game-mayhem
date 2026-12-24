@@ -7,8 +7,8 @@
   "scripts": {
     "start": "node server/index.js",
     "check": "node scripts/check.js",
-    "test": "node scripts/check.js && node test/simulate.js && node test/fixes-verification.js && node test/rounds-verification.js && node test/reconnect.js && node test/push-verification.js && node test/sumo-push-integration.js && node test/bomb-boom-integration.js && node test/racing-track.js && node test/racing-physics.js && node test/racing-race.js && node test/smoke.js",
-    "test:racing": "node test/racing-track.js && node test/racing-physics.js && node test/racing-race.js"
+    "test": "node scripts/check.js && node test/simulate.js && node test/fixes-verification.js && node test/rounds-verification.js && node test/reconnect.js && node test/push-verification.js && node test/sumo-push-integration.js && node test/bomb-boom-integration.js && node test/racing-track.js && node test/racing-physics.js && node test/racing-collisions.js && node test/racing-race.js && node test/smoke.js",
+    "test:racing": "node test/racing-track.js && node test/racing-physics.js && node test/racing-collisions.js && node test/racing-race.js"
   },
   "engines": {
     "node": ">=16"

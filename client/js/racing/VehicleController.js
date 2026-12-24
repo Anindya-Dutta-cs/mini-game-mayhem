@@ -15,6 +15,7 @@ import { PHYSICS } from './physicsConfig.js';
 import { createVehicleState, stepVehicle, gearAndRpm, speedKmh } from './VehiclePhysics.js';
 
 const H = 1 / PHYSICS.sim.hz;
+const BUMP = PHYSICS.bump;
 
 export class VehicleController {
   /** @param {object} adapter physics terrain adapter (TrackAdapter) */
@@ -130,6 +131,42 @@ export class VehicleController {
     this.prev.z = s.z;
     this.prev.y = s.y;
     this.prev.yaw = s.yaw;
+  }
+
+  /**
+   * Car-to-car contact impulse from the server (world frame). Converts the
+   * impulse into the body frame, caps it like every other anti-cheat clamp,
+   * and leaves a little contact feedback (balance wobble + a sfx/shake
+   * pulse) so being punted reads on screen and in the ears.
+   * @param {number} jx  impulse x component [m/s]
+   * @param {number} jz  impulse z component [m/s]
+   * @param {number} sev closing speed that generated it [m/s] (for feedback)
+   */
+  applyBump(jx, jz, sev = 0) {
+    const s = this.state;
+    if (!Number.isFinite(jx) || !Number.isFinite(jz)) return;
+    const c = Math.cos(s.yaw);
+    const n = Math.sin(s.yaw);
+    // world -> body (forward / left), the inverse of the step-10 rotation
+    let dvx = jx * c + jz * n;
+    let dvy = -jx * n + jz * c;
+    const mag = Math.hypot(dvx, dvy);
+    if (mag > BUMP.impulseCap) {
+      const k = BUMP.impulseCap / mag;
+      dvx *= k;
+      dvy *= k;
+    }
+    if (mag < 0.01) return;
+    s.vx += dvx;
+    s.vy += dvy;
+    // contact feedback: a touch of yaw slew + wobble (never a full crash)
+    s.r += (dvx * 0.02) * (Math.random() - 0.5) * 2;
+    if (sev > 2.5 && s.crashT <= 0) {
+      const t = Math.min(1, sev / 12);
+      s.wobT = s.wobDur = PHYSICS.wall.wobbleDuration * (0.4 + 0.5 * t);
+      s.wobAmp = 0.5 * t;
+      s.wobPhase = 0;
+    }
   }
 
   /** Display helpers. */

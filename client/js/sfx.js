@@ -29,18 +29,9 @@ function tone(freq, dur, vol, type = 'sine', delay = 0) {
   }
 }
 
-// Continuous engine hum for the racing mode: two detuned oscillators whose
-// pitch follows the RPM. Started/stopped by the racing game, best-effort.
-let engine = null;
-function engineStopNow() {
-  if (!engine) return;
-  try {
-    engine.osc1.stop();
-    engine.osc2.stop();
-    engine.gain.disconnect();
-  } catch { /* already stopped */ }
-  engine = null;
-}
+// Racing engine audio lives in client/js/racing/V12Engine.js (a procedural
+// naturally-aspirated V12: firing-train loop, wail filter, throttle load,
+// overrun crackle). The generic Sfx object here only carries event blips.
 
 export const Sfx = {
   unlock() { ensure(); },
@@ -87,36 +78,36 @@ export const Sfx = {
   },
   eliminated() { tone(320, 0.2, 0.16, 'sawtooth'); tone(160, 0.3, 0.14, 'sawtooth', 0.12); },
   // ---- racing mode ----
-  engineStart() {
+  /** Car-to-car contact: a body clack + tire chirp, weight by severity. */
+  bump(severity = 1) {
     const ac = ensure();
-    if (!ac || engine) return;
+    if (!ac) return;
     try {
-      const osc1 = ac.createOscillator();
-      const osc2 = ac.createOscillator();
-      const gain = ac.createGain();
-      osc1.type = 'sawtooth';
-      osc2.type = 'square';
-      osc1.frequency.value = 70;
-      osc2.frequency.value = 141;
-      gain.gain.value = 0.0;
-      osc1.connect(gain);
-      osc2.connect(gain);
-      gain.connect(ac.destination);
-      osc1.start();
-      osc2.start();
-      engine = { osc1, osc2, gain };
-    } catch { /* audio is best-effort */ }
+      const t0 = ac.currentTime;
+      const heavy = severity > 6;
+      // carbon-fibre clack: short noise burst through a bandpass
+      const len = Math.floor(ac.sampleRate * 0.09);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = heavy ? 520 : 900;
+      bp.Q.value = 1.1;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(Math.min(0.42, 0.08 + severity * 0.045), t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+      src.connect(bp).connect(g).connect(ac.destination);
+      src.start(t0);
+      // tire chirp + chassis thump on the heavier hits
+      tone(heavy ? 170 : 240, 0.07, Math.min(0.2, severity * 0.02), 'triangle', 0.01);
+      if (heavy) tone(95, 0.16, 0.22, 'sine', 0.01);
+    } catch {
+      /* audio is best-effort */
+    }
   },
-  engineUpdate(intensity, drifting) {
-    if (!engine) return;
-    try {
-      const f = 58 + intensity * 150;
-      engine.osc1.frequency.value = f;
-      engine.osc2.frequency.value = f * 2 + (drifting ? 6 : 0);
-      engine.gain.gain.value = Math.min(0.035, 0.012 + intensity * 0.028);
-    } catch { /* audio is best-effort */ }
-  },
-  engineStop() { engineStopNow(); },
   /** Wall contact: a scrape or thud whose weight follows the severity. */
   wallHit(severity = 1) {
     const ac = ensure();

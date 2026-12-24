@@ -277,6 +277,7 @@ export class RacingServer {
         vz: +c.vz.toFixed(2),
         lap: c.tracker.lap,
         cp: c.tracker.nextCp,
+        s: +c.s.toFixed(1), // lap progress [m] for the HUD timing gaps
         pos: c.place,
         fin: c.finished ? 1 : 0,
         dnf: c.dnf ? 1 : 0,

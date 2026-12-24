@@ -6,6 +6,7 @@
 //   - race:start from the lobby (host only, rejected mid-race)
 //   - 8 players on the grid, same track, same countdown
 //   - cars report state; the server validates laps/positions itself
+//   - snapshots carry lap progress (s) for the HUD timing gaps
 //   - checkpoint skipping (off-track bypass) does NOT bank laps
 //   - driving backwards across the line does NOT bank laps
 //   - disconnecting mid-race removes the car; the race continues
@@ -197,12 +198,14 @@ async function main() {
     assert(await waitFor(() => host.seen.has('game:begin'), 8000, 60), 'begin received');
     for (const b of bots) assert(b.seen.has('game:begin'), `${b.name} got the same green light`);
 
-    // Snapshots carry the racing payload with 8 cars.
+    // Snapshots carry the racing payload with 8 cars, each with its lap
+    // progress s (the timing-gap tower input).
     const hasCars = () => {
       const ev = [...host.events].reverse().find((e) => e.ev === 'world:snapshot' && e.args[0]?.g?.cars);
-      return ev && ev.args[0].g.cars.length === 8;
+      return ev && ev.args[0].g.cars.length === 8
+        && ev.args[0].g.cars.every((c) => Number.isFinite(c.s));
     };
-    assert(await waitFor(hasCars, 6000, 80), 'world:snapshot g.cars has 8 cars');
+    assert(await waitFor(hasCars, 6000, 80), 'world:snapshot g.cars has 8 cars with lap progress s');
 
     // Wire finish collection, then start the drivers.
     for (const b of bots) {

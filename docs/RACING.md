@@ -122,9 +122,20 @@ still actively racing keep the usual 25 s grace to cross.
   wide ±85 m ortho shadow map at 2048², a cool sky/ground fill, and ACES
   filmic tone mapping — saved and restored with the race. The barrier bands
   cast shadows onto the road, so the walls read as solid objects.
-- **Mini-map** (`RacingHUD`): the circuit outline, the start/finish tick,
-  rival cars in their palette colours and the local car as a bright dot
-  with a heading tick — top-right, redrawn at 15 Hz.
+- **Broadcast HUD** (`RacingHUD.js`), laid out like a race TV feed: the
+  **timing tower** top-left (P, name, gap to the leader in seconds; the
+  leader shows its race clock once lap 1 is banked, dashes before that;
+  classified finishers show their time/gap to the winner; retired cars
+  show DNF, unclassified), the **lap / race clock / position** stack
+  top-centre, the **mini-map** top-right, and the **speedometer cluster**
+  bottom-left: gear, a 270° needle **RPM dial** with a red zone (x1000 rpm
+  scale, redrawn at 30 Hz), the digital km/h, and a tell-tale lamp strip —
+  **R / BRK / DRIFT** — that light up while reversing, braking and
+  sliding, like a real dash.
+- **Mini-map**: the circuit outline, the start/finish tick, **every rival
+  as a red position marker with a heading tick** and the local car as a
+  bright dot with a heading tick — top-right, redrawn at 15 Hz from the
+  authoritative 20 Hz snapshots, so positions are the server's truth.
 - **V12 engine audio** (`V12Engine.js`): a fully synthesized naturally
   aspirated V12 (no audio assets). A looped 720-degree firing-train buffer
   (12 shaped combustion pulses with per-cylinder jitter) is varispeed'd by
@@ -191,7 +202,7 @@ client/js/racing/           (shared with the server where noted)
   V12Engine.js              procedural V12 engine audio (firing loop, wail,
                           throttle load, overrun crackle, shifts)
   RacingCamera.js           chase cam (FOV/height/distance by speed)
-  RacingHUD.js              lap/pos/timer/speed/gear/standings/mini-map/leaderboard
+  RacingHUD.js              timing tower / lap stack / mini-map / speedo + tell-tales / leaderboard
   LapManager.js             client-side lap timing (same rules as the server)
   RacingGame.js             the mode controller
 client/js/games/grand-prix.js   registry adapter (build/apply/reset)

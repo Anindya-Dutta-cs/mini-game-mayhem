@@ -52,10 +52,8 @@ export class RacingGame {
     this.lighting = new RaceLighting(this.scene);
 
     this.names = {};
-    this.colors = {};
     for (const p of meta.players || []) {
       this.names[p.id] = p.name;
-      this.colors[p.id] = p.colorIndex;
     }
 
     // Cars for everyone on the grid (local + remote) immediately, so the
@@ -124,6 +122,12 @@ export class RacingGame {
 
   apply(g, dt) {
     if (!this.active) return;
+
+    // The freshest server race payload (positions, laps, finishers, DNFs)
+    // feeds the timing tower, the mini-map dots and the remote car visuals
+    // below. It was never stored, so standings and the other cars' dots on
+    // the map stayed dead - fixed here.
+    if (g) this.lastG = g;
 
     const me = this.controller;
     let mePose = null; // local car pose for the mini-map
@@ -235,11 +239,10 @@ export class RacingGame {
     if (this.lastG) this.hud.updateRace(this.lastG, this.scene.localId, this.names);
 
     // mini-map: the local car (when racing) + every remote car from the
-    // authoritative snapshot
+    // authoritative snapshot (red position markers, see RacingHUD)
     this.hud.updateMap(
       mePose,
       this.lastG && this.lastG.cars,
-      this.colors,
       this.scene.localId
     );
 

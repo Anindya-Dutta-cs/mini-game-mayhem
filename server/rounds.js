@@ -331,13 +331,16 @@ export class RoundManager {
     const detail = [];
     results.forEach((r, i) => {
       const p = session.lobby.players.get(r.id);
-      const pts = POINTS[i] || 1;
+      // DNF (racing): not classified, no points - a retirement must never
+      // out-score a car that was still racing at the flag.
+      const pts = r.dnf ? 0 : (POINTS[i] || 1);
       if (p) p.score += pts;
       detail.push({
         id: r.id,
         name: p ? p.name : '?',
         colorIndex: p ? p.colorIndex : 0,
         detail: r.detail,
+        dnf: !!r.dnf,
         pts,
         totalScore: p ? p.score : pts,
       });

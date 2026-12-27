@@ -70,8 +70,8 @@ contacts resolve as rigid-body impulses — skims wobble, grinds slide, head-on
 slams crash into a tumble and hand back control — with a marshal nudge for
 jammed karts and an **R** reset onto the track. Cars collide with each other
 too: the server tests every pair as oriented boxes and trades bounded contact
-impulses, so wheel-to-wheel racing and punts are physical. The engine note is a
-**procedurally synthesized V12** — a 12-cylinder firing loop that scales
+impulses, so wheel-to-wheel racing and punts are physical. The engine note is
+a **procedurally synthesized V12** — a 12-cylinder firing loop that scales
 with the tach, a screaming high-rev wail, throttle-following exhaust load and
 overrun crackle on lift-off. The race light rig rides along with the action
 (long shadows, ACES tone mapping) and a top-right mini-map tracks every car

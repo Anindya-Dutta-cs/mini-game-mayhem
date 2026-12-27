@@ -11,7 +11,8 @@ Create a lobby with friends, spin the wheel to draw your game lineup, and battle
 - **Spin-wheel game picks**: the mini-game lineup is drawn by the wheel; with 4 or fewer players in the lobby each person spins **twice**, otherwise once
 - **Public lobbies** show up in the lobby browser; **private lobbies** are joinable only via a 6-character invite code
 - 6 built-in mini games, all implementing one unified interface — new games plug in with no extra wiring
-- Points system: each game awards points by placement (5 / 3 / 2 / 1...), and the final standings crown a champion
+- Points **and coins** system: each game awards points by placement (5 / 3 / 2 / 1...) and pays a coin placement payout (15 / 10 / 6 / 4...) into every player's wallet — coins picked up in Coin Rush land there too. The final standings crown a champion
+- **Coins & scores board**: the top-right of the lobby shows every player's coin wallet and session points, plus the all-time per-game highscores set in that lobby (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts)
 - The host can kick players; players who join mid-game auto-spectate (and auto-join next round); disconnects are cleaned up automatically
 - No build step: `npm install && npm start` and you are running
 
@@ -69,8 +70,8 @@ contacts resolve as rigid-body impulses — skims wobble, grinds slide, head-on
 slams crash into a tumble and hand back control — with a marshal nudge for
 jammed karts and an **R** reset onto the track. Cars collide with each other
 too: the server tests every pair as oriented boxes and trades bounded contact
-impulses, so wheel-to-wheel racing and punts are physical. The engine note is
-a **procedurally synthesized V12** — a 12-cylinder firing loop that scales
+impulses, so wheel-to-wheel racing and punts are physical. The engine note is a
+**procedurally synthesized V12** — a 12-cylinder firing loop that scales
 with the tach, a screaming high-rev wail, throttle-following exhaust load and
 overrun crackle on lift-off. The race light rig rides along with the action
 (long shadows, ACES tone mapping) and a top-right mini-map tracks every car
@@ -82,6 +83,7 @@ scoreboard. Full details, physics equations and tuning guide:
 
 ## Lobby System
 
+- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the per-game highscores earned in the lobby; wallets and records survive across sessions in the same lobby
 - When creating a lobby you choose **Public** (appears in the lobby browser) or **Private** (invite code only)
 - Every lobby gets a 6-character invite code (e.g. `7H9ZHA`) that anyone in it can copy and share
 - If the host leaves, ownership passes to the next player automatically; the host can also remove troublemakers
@@ -129,14 +131,14 @@ scripts/check.js        Repo-wide syntax check
 | C→S | `race:start` / `race:car` `{x,y,z,yaw,vx,vz,…}` | Grand Prix: host launches the race / car-state heartbeat (server validates laps itself) |
 | S→C | `race:lap` / `race:cp` / `race:finish` / `race:dnf` / `race:bump` | Grand Prix race events (retirements, car-to-car impulses) |
 | C→S | `chat:send` `{text}` | Lobby chat |
-| S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state |
+| S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state (lobby:state also carries the `records` for the coins/scores board) |
 | S→C | `lottery:turn` / `lottery:result` / `lottery:complete` | Wheel flow |
 | S→C | `game:state` `{game, meta, ...}` | Round start (includes one-shot static data `meta`) |
 | S→C | `game:countdown` `{t}` / `game:begin` `{endsAt}` | 3-2-1 countdown / go |
 | S→C | `world:snapshot` `{players, g}` | 20Hz snapshot (players + dynamic game state) |
 | S→C | `game:push` `{a, d, hits}` | Sumo push impact: attacker id, direction, victims hit (server-authoritative) |
 | S→C | `game:boom` `{x, z, victim, rd, kn}` | Bomb Tag explosion: epicentre, victim, round, knocked-back ids (drives blast visuals + sound) |
-| S→C | `round:end` / `game:over` / `chat:message` | Round results / final standings / chat |
+| S→C | `round:end` / `game:over` / `chat:message` | Round results (with per-player `coinsEarned`) / final standings (with wallets) / chat |
 
 ## Adding a New Mini Game
 
@@ -148,6 +150,8 @@ scripts/check.js        Repo-wide syntax check
    - `onPlayerLeft(id)`: a player disconnected mid-round
    - `isOver()`: when this round ends
    - `getResults()`: return `[{id, detail}]` sorted by placement
+   - `payout()` *(optional)*: return a `Map` of playerId -> coins collected in-game, paid into wallets on top of the placement payout (see `coin-rush.js`)
+   - `highscore()` *(optional)*: return the round's record candidate `{id, name, colorIndex, value, display, better}` for the lobby's Highscores board — `better: 'max'` or `'min'` picks the comparison. The default banks a win per survivor and records the top win count; games with a natural metric override it (see `coin-rush.js`, `maze-dash.js`)
    - `serializeStatic()`: one-shot static data (sent with `game:state`)
    - `state()`: per-frame dynamic data (sent as `world:snapshot.g`)
    - Static properties: `id` / `duration` (seconds) / `bump` (players shove each other) / `movement` (`standard` or `custom` for custom movement)

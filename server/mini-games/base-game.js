@@ -13,6 +13,9 @@
 //   getResults()   ordered best-first [{ id, detail }]
 //   state()        per-tick dynamic payload sent as snapshot.g
 //   serializeStatic()  one-time payload sent with game:state (arena layout)
+//   highscore()    record candidate for the lobby's Highscores board:
+//                  { id, name, colorIndex, value, display, better } or null.
+//                  Called once per finished round by the round manager.
 //
 // Standard movement: the round manager calls physics.step for every player
 // using this game's `bounds` before update(dt). Games that need full control
@@ -69,6 +72,34 @@ export class BaseGame {
     const map = new Map(this.players.map((p) => [p.id, p]));
     const order = [...this.alive.map((p) => p.id), ...this.elim.slice().reverse()];
     return order.map((id) => ({ id, detail: map.get(id)?.alive ? 'survived' : 'out' }));
+  }
+
+  // Record candidate for the lobby's Highscores board, for the round that
+  // just ended. The default metric is wins: every survivor banks a win for
+  // this game (kept per-lobby in lobby.winCounts) and the survivor with the
+  // most wins becomes the record. Games with a natural per-round metric
+  // override this - coin-rush records the biggest coin haul, maze-dash and
+  // grand-prix the fastest time, sumo the quickest ring clear, snowball the
+  // most splats. Return null (or call super for the wins fallback) to set
+  // no record this round. 'better' picks the comparison: 'max' or 'min'.
+  highscore() {
+    const survivors = this.players.filter((p) => p.alive);
+    if (!survivors.length) return null;
+    if (!this.lobby || typeof this.lobby.winCounts?.get !== 'function') return null;
+    const gameId = this.constructor.id;
+    const wins = this.lobby.winCounts.get(gameId) || new Map();
+    for (const p of survivors) wins.set(p.id, (wins.get(p.id) || 0) + 1);
+    this.lobby.winCounts.set(gameId, wins);
+    let top = null;
+    for (const p of survivors) {
+      if (!top || (wins.get(p.id) || 0) > (wins.get(top.id) || 0)) top = p;
+    }
+    const n = wins.get(top.id) || 0;
+    if (n <= 0) return null;
+    return {
+      id: top.id, name: top.name, colorIndex: top.colorIndex,
+      value: n, display: `${n} win${n === 1 ? '' : 's'}`, better: 'max',
+    };
   }
 
   state() {

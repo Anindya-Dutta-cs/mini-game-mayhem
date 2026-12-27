@@ -191,6 +191,21 @@ export class SumoArena extends BaseGame {
     return this.timeLeft <= 0 || this.alive.length <= 1;
   }
 
+  // Record candidate: a knockout clear (one wrestler left standing before
+  // the clock runs out) sets the fastest-clear record. A timeout with
+  // several survivors falls back to the wins metric instead.
+  highscore() {
+    if (this.players.length > 1 && this.alive.length === 1 && this.timeLeft > 0) {
+      const w = this.alive[0];
+      const t = this.constructor.duration * this.timeScale - this.timeLeft;
+      return {
+        id: w.id, name: w.name, colorIndex: w.colorIndex,
+        value: t, display: `${t.toFixed(1)}s clear`, better: 'min',
+      };
+    }
+    return super.highscore();
+  }
+
   state() {
     return { t: Math.max(0, Math.ceil(this.timeLeft)) };
   }

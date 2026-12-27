@@ -130,6 +130,25 @@ export class SnowballSplat extends BaseGame {
       .map((p) => ({ id: p.id, detail: `${k(p.id)} splats · ${Math.max(0, p.hp)} HP left` }));
   }
 
+  // Record candidate: most splats landed in a single round. Nobody splatted
+  // anyone -> fall back to the wins metric.
+  highscore() {
+    let topP = null;
+    let topN = 0;
+    for (const p of this.players) {
+      const n = this.kills.get(p.id) || 0;
+      if (n > topN) {
+        topP = p;
+        topN = n;
+      }
+    }
+    if (!topP || topN <= 0) return super.highscore();
+    return {
+      id: topP.id, name: topP.name, colorIndex: topP.colorIndex,
+      value: topN, display: `${topN} splat${topN === 1 ? '' : 's'}`, better: 'max',
+    };
+  }
+
   state() {
     return {
       t: Math.max(0, Math.ceil(this.timeLeft)),

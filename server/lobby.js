@@ -38,6 +38,13 @@ export class Lobby {
     this.hostId = hostSocket.id;
     this.state = 'lobby'; // lobby | lottery | in-game
     this.players = new Map(); // socketId -> player
+    // Lobby-lifetime game records for the Highscores section of the lobby
+    // board: gameId -> { gameName, name, colorIndex, display, value, better }.
+    // `value` + `better` are kept so the next candidate for the same game can
+    // be compared against the standing record. Alongside them the wins bank
+    // behind the default highscore metric: gameId -> Map(playerId -> wins).
+    this.records = new Map();
+    this.winCounts = new Map();
     this.addPlayer(hostSocket, playerName, false);
   }
 
@@ -53,6 +60,11 @@ export class Lobby {
       z: +(Math.sin(angle) * 6).toFixed(2),
       yaw: 0,
       score: 0,
+      // Coin wallet: everything this player has earned in the lobby
+      // (placement payouts + coins picked up in-game). Unlike `score` it
+      // survives across party sessions — the shop/customisation economy
+      // spends from it.
+      coins: 0,
       // gameplay flags (server-authoritative)
       spec: spectate,     // spectator: joined mid-series, waits for the next round
       alive: !spectate,
@@ -83,6 +95,29 @@ export class Lobby {
     this.players.delete(id);
   }
 
+  // Records one game's best round performance. Called by the round manager
+  // after every finished round with the game's highscore() candidate.
+  // `better` picks the comparison: 'max' (coins, splats, wins) or 'min'
+  // (times). New records land on the board via the next lobby:state.
+  recordResult(gameDef, cand) {
+    if (!gameDef || !cand) return;
+    const cur = this.records.get(gameDef.id);
+    const better = cand.better === 'min'
+      ? !cur || cand.value < cur.value
+      : !cur || cand.value > cur.value;
+    if (!better) return;
+    this.records.set(gameDef.id, {
+      gameId: gameDef.id,
+      gameName: gameDef.name,
+      name: cand.name,
+      colorIndex: cand.colorIndex,
+      display: cand.display,
+      // The next candidate compares against these.
+      value: cand.value,
+      better: cand.better === 'min' ? 'min' : 'max',
+    });
+  }
+
   // If the host left, hand the crown to the earliest remaining player.
   reassignHost() {
     if (this.players.has(this.hostId)) return null;
@@ -101,11 +136,13 @@ export class Lobby {
       state: this.state,
       hostId: this.hostId,
       maxPlayers: MAX_PLAYERS,
+      records: [...this.records.values()],
       players: [...this.players.values()].map((p) => ({
         id: p.id,
         name: p.name,
         colorIndex: p.colorIndex,
         score: p.score,
+        coins: p.coins,
         spec: p.spec,
         conn: p.connected !== false, // false: seat held during a brief disconnect
       })),

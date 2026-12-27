@@ -12,6 +12,11 @@ import { step, separate } from './physics.js';
 
 const TICK_MS = 50;
 const POINTS = [5, 3, 2, 1, 1, 1, 1, 1];
+// Coin placement payout per round (by finishing position). Every game pays
+// these into the winner's wallet; games with collectibles (Coin Rush) add
+// their own on top via the optional game.payout() hook. DNF gets nothing.
+// Tune freely — this is the source side of the coin economy.
+const COIN_PAYOUT = [15, 10, 6, 4, 3, 2, 1, 1];
 const INTERMISSION_MS = 7000;
 const COUNTDOWN_STEP_MS = 1000;
 const LOTTERY_PACE_MS = 3200;
@@ -328,13 +333,20 @@ export class RoundManager {
     if (session.phase !== 'playing' || !session.game) return;
     const game = session.game;
     const results = game.getResults();
+    // In-game collectibles (e.g. Coin Rush pickups) pay into the wallet
+    // through the optional payout() hook: Map playerId -> coins earned.
+    const payouts = (typeof game.payout === 'function' ? game.payout() : null) || new Map();
     const detail = [];
     results.forEach((r, i) => {
       const p = session.lobby.players.get(r.id);
       // DNF (racing): not classified, no points - a retirement must never
       // out-score a car that was still racing at the flag.
       const pts = r.dnf ? 0 : (POINTS[i] || 1);
-      if (p) p.score += pts;
+      const coinsEarned = (r.dnf ? 0 : (COIN_PAYOUT[i] || 1)) + (payouts.get(r.id) || 0);
+      if (p) {
+        p.score += pts;
+        p.coins += coinsEarned;
+      }
       detail.push({
         id: r.id,
         name: p ? p.name : '?',
@@ -342,9 +354,18 @@ export class RoundManager {
         detail: r.detail,
         dnf: !!r.dnf,
         pts,
+        coinsEarned,
         totalScore: p ? p.score : pts,
       });
     });
+
+    // Highscore record for this game: the game reports the round's best
+    // performance (biggest coin haul, most splats, fastest time, wins) and
+    // the lobby keeps the all-time best on its records board. Must run
+    // before setPhase below - the lobby:state it emits carries the board.
+    if (typeof session.lobby.recordResult === 'function' && typeof game.highscore === 'function') {
+      session.lobby.recordResult(session.playlist[session.roundIndex], game.highscore());
+    }
 
     session.game = null;
     const hasNext = session.roundIndex + 1 < session.playlist.length;
@@ -371,7 +392,7 @@ export class RoundManager {
     session.game = null;
     const standings = [...lobby.players.values()]
       .sort((a, b) => b.score - a.score)
-      .map((p) => ({ id: p.id, name: p.name, colorIndex: p.colorIndex, score: p.score }));
+      .map((p) => ({ id: p.id, name: p.name, colorIndex: p.colorIndex, score: p.score, coins: p.coins }));
     this.setPhase(session, 'final');
     this.io.to(lobby.id).emit('game:over', { standings });
     if (standings[0]) {

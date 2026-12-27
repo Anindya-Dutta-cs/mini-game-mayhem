@@ -1,9 +1,41 @@
 // Lobby room UI (floating panels over the 3D hub): player grid, invite code,
-// host controls (start / kick) and chat.
+// host controls (start / kick), chat and the top-right coins/scores board.
 import { PALETTE, escapeHtml, stateLabel } from './shared.js';
 
 function $(sel) {
   return document.querySelector(sel);
+}
+
+// Top-right board: every player's coin wallet + session points (richest
+// first) and the all-time per-game highscores set in this lobby. Fed by
+// lobby:state, so it refreshes on joins/leaves/kicks and on every phase
+// change (rounds pay into the wallets and bank records right before the
+// lobby:state that follows them).
+function renderBoard(state, meId) {
+  const rows = [...state.players]
+    .sort((a, b) => (b.coins || 0) - (a.coins || 0) || (b.score || 0) - (a.score || 0))
+    .slice(0, 8);
+  $('#lb-rows').innerHTML = rows.map((p) => {
+    const color = PALETTE[p.colorIndex] || '#fff';
+    return `<div class="lb-row${p.id === meId ? ' me' : ''}${p.conn === false ? ' dc' : ''}">
+      <span class="dot" style="background:${color}"></span>
+      <span class="lb-name">${escapeHtml(p.name)}</span>
+      <span class="lb-coins"><span class="lb-coin"></span>${p.coins || 0}</span>
+      <span class="lb-pts">${p.score || 0}</span>
+    </div>`;
+  }).join('');
+
+  const records = state.records || [];
+  $('#lb-records').innerHTML = records.length
+    ? records.map((r) => `
+      <div class="lb-rec">
+        <span class="lb-rec-game">${escapeHtml(r.gameName)}</span>
+        <span class="lb-rec-holder">
+          <span class="dot" style="background:${PALETTE[r.colorIndex] || '#fff'}"></span>
+          <span class="lb-rec-val">${escapeHtml(r.name)} · ${escapeHtml(r.display)}</span>
+        </span>
+      </div>`).join('')
+    : '<div class="lb-rec-empty">No games played yet — spin the wheel!</div>';
 }
 
 function render(state, meId) {
@@ -44,6 +76,8 @@ function render(state, meId) {
     : (state.state === 'lobby'
       ? 'Waiting for the host to start... (take a stroll around the hub)'
       : 'Game in progress — hold steady!');
+
+  renderBoard(state, meId);
 }
 
 export function bindRoom(lobby, meId) {

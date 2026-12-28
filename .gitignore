@@ -2,3 +2,5 @@ node_modules/
 *.log
 .DS_Store
 .env
+# Local persistence for coin wallets + all-time highscores (server/persist.js)
+data/

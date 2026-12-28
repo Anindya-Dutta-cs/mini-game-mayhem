@@ -12,7 +12,7 @@ Create a lobby with friends, spin the wheel to draw your game lineup, and battle
 - **Public lobbies** show up in the lobby browser; **private lobbies** are joinable only via a 6-character invite code
 - 6 built-in mini games, all implementing one unified interface — new games plug in with no extra wiring
 - Points **and coins** system: each game awards points by placement (5 / 3 / 2 / 1...) and pays a coin placement payout (15 / 10 / 6 / 4...) into every player's wallet — coins picked up in Coin Rush land there too. The final standings crown a champion
-- **Coins & scores board**: the top-right of the lobby shows every player's coin wallet and session points, plus the all-time per-game highscores set in that lobby (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts)
+- **Coins & scores board**: the top-right of the lobby shows every player's coin wallet and session points, plus the all-time per-game highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts) — wallets and records persist across relogs and server restarts
 - The host can kick players; players who join mid-game auto-spectate (and auto-join next round); disconnects are cleaned up automatically
 - No build step: `npm install && npm start` and you are running
 
@@ -83,11 +83,24 @@ scoreboard. Full details, physics equations and tuning guide:
 
 ## Lobby System
 
-- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the per-game highscores earned in the lobby; wallets and records survive across sessions in the same lobby
+- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the all-time per-game highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts). Wallets and records are **persistent**: they survive closing the tab, rejoining later and even a full server restart (see [Persistence](#persistence) below)
 - When creating a lobby you choose **Public** (appears in the lobby browser) or **Private** (invite code only)
 - Every lobby gets a 6-character invite code (e.g. `7H9ZHA`) that anyone in it can copy and share
 - If the host leaves, ownership passes to the next player automatically; the host can also remove troublemakers
 - Players who join mid-game are seated in spectate mode and return to the hub for the next round
+
+## Persistence
+
+Coins, session scores and the all-time highscore records are kept in a single JSON
+file on the server, `data/state.json` (gitignored), through a tiny no-dependency
+store ([server/persist.js](server/persist.js)):
+
+- **Your nickname is your account** — rejoining with the same nickname restores your coin wallet and the current session's score (case and whitespace don't matter). Closing the tab and coming back, or even restarting the server, loses nothing
+- **Payouts are banked to disk immediately** at the end of every round, so a crash, a Ctrl-C or a killed browser can never lose coins that were already earned
+- **Highscores are all-time and shared**: every lobby shows the same records board, and a new record set in any lobby outlives the lobby and the server process
+- Session points reset naturally when a new party session starts (the wheel or a race) — that's the match score, not your wallet
+- `data/` is gitignored; delete `data/state.json` anytime to wipe the board. Set `MGM_DATA_FILE=/path/to/state.json` to relocate the store (tests do exactly that to stay isolated)
+- Two players in the same lobby with the same nickname would share one wallet — pick distinct nicknames
 
 ## Project Structure
 
@@ -109,7 +122,7 @@ client/
   js/
     main.js             Client state machine and flow orchestration
     net.js              Socket.IO wrapper (ack timeout handling)
-    scene.js            Three.js scene: local prediction + soft sync, environments, aiming and actions
+    scene.js             Three.js scene: local prediction + soft sync, environments, aiming and actions
     hud.js room.js wheel.js sfx.js shared.js
     games/              Visual modules mirroring the server-side games
 test/

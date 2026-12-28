@@ -122,7 +122,7 @@ client/
   js/
     main.js             Client state machine and flow orchestration
     net.js              Socket.IO wrapper (ack timeout handling)
-    scene.js             Three.js scene: local prediction + soft sync, environments, aiming and actions
+    scene.js            Three.js scene: local prediction + soft sync, environments, aiming and actions
     hud.js room.js wheel.js sfx.js shared.js
     games/              Visual modules mirroring the server-side games
 test/

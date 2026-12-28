@@ -138,7 +138,7 @@ async function main() {
     assert(bobPosAfter, 'bob still in snapshots after recovery');
     assert(
       Math.abs(bobPosAfter.x - bobPosBefore.x) < 0.75 && Math.abs(bobPosAfter.z - bobPosBefore.z) < 0.75,
-      `in-game position preserved (before ${JSON.stringify(bobPosBefore)}, after ${JSON.stringify({ x: bobPosAfter.x, z: bobPosAfter.z })}`,
+      `in-game position preserved (before ${JSON.stringify(bobPosBefore)}, after ${JSON.stringify({ x: bobPosAfter.x, z: bobPosAfter.z })})`,
     );
 
     // Case 2: the HOST blips briefly - the lobby survives and the crown

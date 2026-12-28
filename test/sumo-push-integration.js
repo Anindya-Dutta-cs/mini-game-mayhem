@@ -90,7 +90,7 @@ async function main() {
   const a = bot('Alice');
   const b = bot('Bob');
   try {
-    // 1. lobby + forced sumo playlist via auto-spinning bots.
+    // 1. lobby + forced-sumo playlist via auto-spinning bots.
     const created = await ack(a.socket, 'lobby:create', { playerName: 'Alice', lobbyName: 'Push Lab', isPublic: true });
     assert(created.ok, 'create lobby');
     const joined = await ack(b.socket, 'lobby:join', { playerName: 'Bob', inviteCode: created.lobby.inviteCode });

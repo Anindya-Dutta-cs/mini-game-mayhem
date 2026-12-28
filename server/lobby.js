@@ -1,6 +1,7 @@
 // Lobbies: creation, joining (public list or private invite code), leaving,
 // host transfer, kick support and the per-player state used by the game loop.
 import crypto from 'node:crypto';
+import { peekWallet, saveWallet, recordsMap, saveRecord } from './persist.js';
 
 export const MAX_PLAYERS = 8;
 
@@ -38,12 +39,15 @@ export class Lobby {
     this.hostId = hostSocket.id;
     this.state = 'lobby'; // lobby | lottery | in-game
     this.players = new Map(); // socketId -> player
-    // Lobby-lifetime game records for the Highscores section of the lobby
-    // board: gameId -> { gameName, name, colorIndex, display, value, better }.
+    // All-time game records for the Highscores section of the lobby board:
+    // gameId -> { gameName, name, colorIndex, display, value, better }.
     // `value` + `better` are kept so the next candidate for the same game can
-    // be compared against the standing record. Alongside them the wins bank
-    // behind the default highscore metric: gameId -> Map(playerId -> wins).
-    this.records = new Map();
+    // be compared against the standing record. The Map is the shared,
+    // persistent all-time board (see server/persist.js): every lobby shows
+    // the same standings, and they survive empty lobbies and restarts.
+    // Alongside them the wins bank behind the default highscore metric:
+    // gameId -> Map(playerId -> wins) - session-lifetime, not persisted.
+    this.records = recordsMap();
     this.winCounts = new Map();
     this.addPlayer(hostSocket, playerName, false);
   }
@@ -51,6 +55,11 @@ export class Lobby {
   addPlayer(socket, name, spectate = false) {
     const colorIndex = this.freeColorIndex();
     const angle = this.players.size * (Math.PI / 4);
+    // Returning player? The nickname is the account: coins and the current
+    // session score come back from the persistent wallet, so closing the
+    // tab (once the reconnect grace expires) or even restarting the server
+    // no longer resets anything (see server/persist.js).
+    const saved = peekWallet(name);
     const player = {
       id: socket.id,
       name,
@@ -59,12 +68,12 @@ export class Lobby {
       y: 0,
       z: +(Math.sin(angle) * 6).toFixed(2),
       yaw: 0,
-      score: 0,
-      // Coin wallet: everything this player has earned in the lobby
-      // (placement payouts + coins picked up in-game). Unlike `score` it
-      // survives across party sessions — the shop/customisation economy
-      // spends from it.
-      coins: 0,
+      score: saved ? saved.score : 0,
+      // Coin wallet: everything this player has earned (placement payouts +
+      // coins picked up in-game). Unlike `score` it survives across party
+      // sessions AND across relogs/restarts via the persistent store — the
+      // shop/customisation economy spends from it.
+      coins: saved ? saved.coins : 0,
       // gameplay flags (server-authoritative)
       spec: spectate,     // spectator: joined mid-series, waits for the next round
       alive: !spectate,
@@ -91,7 +100,40 @@ export class Lobby {
     return 0;
   }
 
+  // One seat per nickname (the nickname is the wallet account). A rejoiner
+  // on a brand-new socket replaces the seat their old connection left
+  // behind - normally the disconnected "ghost" held open while the
+  // brief-disconnect grace window runs out. removePlayer banks the ghost's
+  // live coins/score into the persistent wallet first, so the fresh seat
+  // built right after inherits the newest values (the wallet map is only
+  // flushed at payouts and removals, so it can lag the live seat).
+  //
+  // This also enforces the party rule "your nickname is you": joining with
+  // a name that is already seated (even actively connected) takes over
+  // that seat and wallet; the previous client gets lobby:dropped. Ghost
+  // seats in OTHER lobbies are not touched - they simply expire through
+  // their own grace timer with the same banked values.
+  evictSameName(name) {
+    const key = String(name ?? '').trim().toLowerCase();
+    const replaced = [];
+    let hostEvicted = false;
+    if (!key) return { replaced, hostEvicted };
+    for (const [id, p] of [...this.players]) {
+      if (String(p.name ?? '').trim().toLowerCase() === key) {
+        if (this.hostId === id) hostEvicted = true;
+        this.removePlayer(id); // banks the wallet, deletes the seat
+        replaced.push(id);
+      }
+    }
+    return { replaced, hostEvicted };
+  }
+
   removePlayer(id) {
+    // Bank the wallet before the seat goes away, so every departure path
+    // (voluntary leave, kick, brief-disconnect grace expiry, empty-lobby
+    // cleanup) leaves the coins/score snapshot ready for a rejoin.
+    const p = this.players.get(id);
+    if (p) saveWallet(p);
     this.players.delete(id);
   }
 
@@ -116,6 +158,9 @@ export class Lobby {
       value: cand.value,
       better: cand.better === 'min' ? 'min' : 'max',
     });
+    // this.records aliases the shared all-time board - persist the new
+    // record so it outlives the lobby and the server process.
+    saveRecord(this.records.get(gameDef.id));
   }
 
   // If the host left, hand the crown to the earliest remaining player.
@@ -173,10 +218,16 @@ export class LobbyManager {
       lobby = this.lobbies.get(lobbyId) || null;
     }
     if (!lobby) return { ok: false, error: 'Lobby not found. Please check the invite code.' };
+    // Evict a leftover ghost seat under the same nickname BEFORE the
+    // capacity check, so a returning player is never locked out of a lobby
+    // by their own frozen seat counting toward the player limit.
+    const { replaced, hostEvicted } = lobby.evictSameName(playerName);
     if (lobby.players.size >= MAX_PLAYERS) return { ok: false, error: 'That lobby is full (max 8 players).' };
     // Joining mid-series is allowed: the player spectates until the next round.
     const player = lobby.addPlayer(socket, playerName, lobby.state !== 'lobby');
-    return { ok: true, lobby, player };
+    // The returning host reclaims the crown from their evicted ghost.
+    if (hostEvicted) lobby.hostId = socket.id;
+    return { ok: true, lobby, player, replaced };
   }
 
   leave(socket) {

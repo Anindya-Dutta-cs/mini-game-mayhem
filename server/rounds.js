@@ -9,6 +9,7 @@
 import { LotterySession } from './lottery.js';
 import { pickFromRemaining, gameClass, gameDef } from './mini-games/index.js';
 import { step, separate } from './physics.js';
+import { saveWallets } from './persist.js';
 
 const TICK_MS = 50;
 const POINTS = [5, 3, 2, 1, 1, 1, 1, 1];
@@ -164,6 +165,10 @@ export class RoundManager {
       p.score = 0;
       p.spec = false;
     }
+    // Mirror the session-score reset into the persistent wallets: a rejoin
+    // mid-session must restore the CURRENT session's score, so the snapshot
+    // must never carry points from an earlier session.
+    saveWallets(lobby.players.values());
 
     // Small lobbies spin twice, interleaved round-robin.
     const spinsPerPlayer = lobby.players.size <= 4 ? 2 : 1;
@@ -307,6 +312,7 @@ export class RoundManager {
       p.score = 0;
       p.spec = false;
     }
+    saveWallets(lobby.players.values()); // mirror the score reset (see startLottery)
 
     session.playlist = [gameDef('grand-prix')];
     session.roundIndex = 0;
@@ -366,6 +372,11 @@ export class RoundManager {
     if (typeof session.lobby.recordResult === 'function' && typeof game.highscore === 'function') {
       session.lobby.recordResult(session.playlist[session.roundIndex], game.highscore());
     }
+
+    // Bank every wallet to disk right away: a crash, a Ctrl-C or a player
+    // who never logs out cleanly must not lose the coins that were just
+    // paid out (removePlayer re-saves on top of this snapshot).
+    saveWallets(session.lobby.players.values());
 
     session.game = null;
     const hasNext = session.roundIndex + 1 < session.playlist.length;

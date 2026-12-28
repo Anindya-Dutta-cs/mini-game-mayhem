@@ -9,6 +9,7 @@ import { Server } from 'socket.io';
 import { LobbyManager, sanitizeName, sanitizeLobbyName } from './lobby.js';
 import { RoundManager } from './rounds.js';
 import { GAMES } from './mini-games/index.js';
+import { flush as flushStore } from './persist.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT, 10) || 3000;
@@ -128,6 +129,18 @@ io.on('connection', (socket) => {
       inviteCode: data?.inviteCode,
     });
     if (res.ok) {
+      // Nickname takeover / ghost-seat replacement: any same-named seat this
+      // join evicted must not linger in the room. Its drop timer is moot
+      // now, and a still-connected previous client gets pushed back to the
+      // menu (the ghost of a closed tab is usually long gone already).
+      for (const ghostId of res.replaced || []) {
+        cancelDrop(ghostId);
+        const ghost = io.sockets.sockets.get(ghostId);
+        if (ghost) {
+          ghost.leave(res.lobby.id);
+          ghost.emit('lobby:dropped');
+        }
+      }
       // Everyone in the room (including the joiner) gets the fresh state.
       io.to(res.lobby.id).emit('lobby:state', res.lobby.serialize());
       roundManager.onPlayerJoined(res.lobby, socket);
@@ -248,6 +261,7 @@ httpServer.listen(PORT, () => {
 // smoke test) waits on open sockets and interval handles.
 function shutdown(signal) {
   console.log(`\n[mini-game-mayhem] ${signal} received, shutting down...`);
+  flushStore(); // belt and braces: wallets/records are saved on every change
   roundManager.shutdown(); // stops all 20 Hz ticks and round timers
   io.close(); // closes the Socket.IO server and every client socket
   httpServer.close(() => process.exit(0));

@@ -25,9 +25,10 @@ const START_DELAY_MS = 5000;
 const FINAL_MS = 9000;
 const SPIN_TIMEOUT_MS = 15000;
 const HUB_RADIUS = 19.4;
-// TEMP(dev): min players to start a party session, lowered 2 -> 1 so a
-// lone host can start games while testing. Restore to 2 before release.
-const MIN_PLAYERS_TO_START = 1;
+// Min players needed to start a party session (the party rule: 2). For
+// solo testing run `MGM_MIN_PLAYERS=1 npm start` so a lone host can spin
+// the wheel - the automated test suite uses exactly that.
+const MIN_PLAYERS_TO_START = parseInt(process.env.MGM_MIN_PLAYERS, 10) || 2;
 
 export class RoundManager {
   constructor(io) {

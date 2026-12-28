@@ -21,6 +21,9 @@ import { pathToFileURL } from 'node:url';
 // BEFORE any server module comes in.
 const TEST_FILE = path.join(os.tmpdir(), `mgm-persistence-test-${process.pid}.json`);
 process.env.MGM_DATA_FILE = TEST_FILE;
+// Check 3 starts the wheel from a solo lobby; the production default
+// needs 2 players (see MIN_PLAYERS_TO_START in server/rounds.js).
+process.env.MGM_MIN_PLAYERS = '1';
 fs.rmSync(TEST_FILE, { force: true });
 
 const { RoundManager } = await import('../server/rounds.js');

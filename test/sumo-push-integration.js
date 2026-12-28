@@ -7,6 +7,11 @@
 // Run: node test/sumo-push-integration.js
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+// Pin the persistence store to a throwaway tmp file BEFORE the real server
+// is spawned below - the spawned child inherits the path through the
+// environment, so this test can never write bot wallets/records into the
+// developer's real data/state.json.
+import '../server/persist.js';
 import { io } from 'socket.io-client';
 
 const PORT = 3139;
@@ -85,7 +90,7 @@ async function main() {
   const a = bot('Alice');
   const b = bot('Bob');
   try {
-    // 1. lobby + forced-sumo playlist via auto-spinning bots.
+    // 1. lobby + forced sumo playlist via auto-spinning bots.
     const created = await ack(a.socket, 'lobby:create', { playerName: 'Alice', lobbyName: 'Push Lab', isPublic: true });
     assert(created.ok, 'create lobby');
     const joined = await ack(b.socket, 'lobby:join', { playerName: 'Bob', inviteCode: created.lobby.inviteCode });

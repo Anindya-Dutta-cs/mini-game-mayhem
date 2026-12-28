@@ -5,6 +5,11 @@
 // Run: node test/reconnect.js
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+// Pin the persistence store to a throwaway tmp file BEFORE the real server
+// is spawned below - the spawned child inherits the path through the
+// environment, so this test can never write bot wallets/records into the
+// developer's real data/state.json.
+import '../server/persist.js';
 import { io } from 'socket.io-client';
 
 const PORT = 3139;
@@ -133,7 +138,7 @@ async function main() {
     assert(bobPosAfter, 'bob still in snapshots after recovery');
     assert(
       Math.abs(bobPosAfter.x - bobPosBefore.x) < 0.75 && Math.abs(bobPosAfter.z - bobPosBefore.z) < 0.75,
-      `in-game position preserved (before ${JSON.stringify(bobPosBefore)}, after ${JSON.stringify({ x: bobPosAfter.x, z: bobPosAfter.z })})`,
+      `in-game position preserved (before ${JSON.stringify(bobPosBefore)}, after ${JSON.stringify({ x: bobPosAfter.x, z: bobPosAfter.z })}`,
     );
 
     // Case 2: the HOST blips briefly - the lobby survives and the crown

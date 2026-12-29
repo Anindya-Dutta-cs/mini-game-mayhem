@@ -78,7 +78,7 @@ const readDisk = () => JSON.parse(fs.readFileSync(TEST_FILE, 'utf8'));
   const legacy = lobby.addPlayer(fakeSocket('z4'), 'Legacy');
   legacy.coins = 9;
   lobby.removePlayer(legacy.id);
-  const legacy2 = lobby.addPlayer(fakeSocket('z5'), ' legacy'); // trim + case-insensitive
+  const legacy2 = lobby.addPlayer(fakeSocket('z5'), ' legacy '); // trim + case-insensitive
   assert(legacy2.coins === 9, 'clients without a guest ID keep the legacy nickname wallet');
 }
 

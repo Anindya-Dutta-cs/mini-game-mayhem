@@ -28,10 +28,20 @@ export function sanitizeLobbyName(raw) {
   return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
 }
 
+// Browser guest IDs (see server/persist.js): UUID-ish tokens the client
+// generates on first visit and keeps in localStorage - the wallet account.
+// Tightened to a conservative charset + length; anything else is treated
+// as "no guest ID" and falls back to the legacy nickname behavior.
+export function sanitizeDeviceId(raw) {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(/[^A-Za-z0-9-]/g, '').slice(0, 64);
+  return cleaned.length >= 8 ? cleaned : '';
+}
+
 let nextLobbyNum = 1;
 
 export class Lobby {
-  constructor({ hostSocket, playerName, lobbyName, isPublic }) {
+  constructor({ hostSocket, playerName, lobbyName, isPublic, deviceId }) {
     this.id = 'L' + nextLobbyNum++ + '-' + crypto.randomBytes(3).toString('hex');
     this.name = lobbyName || `${playerName}'s Lobby`;
     this.isPublic = !!isPublic;
@@ -49,20 +59,24 @@ export class Lobby {
     // gameId -> Map(playerId -> wins) - session-lifetime, not persisted.
     this.records = recordsMap();
     this.winCounts = new Map();
-    this.addPlayer(hostSocket, playerName, false);
+    this.addPlayer(hostSocket, playerName, false, deviceId);
   }
 
-  addPlayer(socket, name, spectate = false) {
+  addPlayer(socket, name, spectate = false, deviceId = null) {
     const colorIndex = this.freeColorIndex();
     const angle = this.players.size * (Math.PI / 4);
-    // Returning player? The nickname is the account: coins and the current
-    // session score come back from the persistent wallet, so closing the
-    // tab (once the reconnect grace expires) or even restarting the server
-    // no longer resets anything (see server/persist.js).
-    const saved = peekWallet(name);
+    // Returning player? Progress follows the browser (the Smash Karts
+    // guest-account pattern): the client keeps a random guest ID in
+    // localStorage and sends it with every join, so coins and the current
+    // session score come back under ANY nickname - close the tab, rename
+    // yourself, even restart the server, nothing is lost. Clearing the
+    // browser's site data starts a fresh account. Clients without a guest
+    // ID fall back to the legacy nickname lookup (see server/persist.js).
+    const saved = peekWallet(name, deviceId);
     const player = {
       id: socket.id,
       name,
+      deviceId: deviceId || null,
       colorIndex,
       x: +(Math.cos(angle) * 6).toFixed(2),
       y: 0,
@@ -100,26 +114,25 @@ export class Lobby {
     return 0;
   }
 
-  // One seat per nickname (the nickname is the wallet account). A rejoiner
-  // on a brand-new socket replaces the seat their old connection left
-  // behind - normally the disconnected "ghost" held open while the
-  // brief-disconnect grace window runs out. removePlayer banks the ghost's
-  // live coins/score into the persistent wallet first, so the fresh seat
-  // built right after inherits the newest values (the wallet map is only
-  // flushed at payouts and removals, so it can lag the live seat).
+  // One seat per ACCOUNT (the browser guest ID; clients without one fall
+  // back to the nickname). A rejoiner on a brand-new socket replaces the
+  // seat their old connection left behind - normally the disconnected
+  // "ghost" held open while the brief-disconnect grace window runs out.
+  // removePlayer banks the ghost's live coins/score into the persistent
+  // wallet first, so the fresh seat built right after inherits the newest
+  // values (the wallet map is only flushed at payouts and removals, so it
+  // can lag the live seat).
   //
-  // This also enforces the party rule "your nickname is you": joining with
-  // a name that is already seated (even actively connected) takes over
-  // that seat and wallet; the previous client gets lobby:dropped. Ghost
-  // seats in OTHER lobbies are not touched - they simply expire through
-  // their own grace timer with the same banked values.
-  evictSameName(name) {
-    const key = String(name ?? '').trim().toLowerCase();
+  // Different browsers may share a nickname: they are separate accounts
+  // with separate wallets and separate seats - the name is just a label.
+  evictSameAccount(deviceId, name) {
+    const key = deviceId ? 'd:' + deviceId : String(name ?? '').trim().toLowerCase();
+    const seatKey = (p) => (p.deviceId ? 'd:' + p.deviceId : String(p.name ?? '').trim().toLowerCase());
     const replaced = [];
     let hostEvicted = false;
     if (!key) return { replaced, hostEvicted };
     for (const [id, p] of [...this.players]) {
-      if (String(p.name ?? '').trim().toLowerCase() === key) {
+      if (seatKey(p) === key) {
         if (this.hostId === id) hostEvicted = true;
         this.removePlayer(id); // banks the wallet, deletes the seat
         replaced.push(id);
@@ -200,8 +213,8 @@ export class LobbyManager {
     this.lobbies = new Map();
   }
 
-  createLobby({ hostSocket, playerName, lobbyName, isPublic }) {
-    const lobby = new Lobby({ hostSocket, playerName, lobbyName, isPublic });
+  createLobby({ hostSocket, playerName, lobbyName, isPublic, deviceId }) {
+    const lobby = new Lobby({ hostSocket, playerName, lobbyName, isPublic, deviceId });
     do {
       lobby.inviteCode = genCode();
     } while ([...this.lobbies.values()].some((l) => l.inviteCode === lobby.inviteCode));
@@ -209,7 +222,7 @@ export class LobbyManager {
     return lobby;
   }
 
-  join(socket, { playerName, lobbyId, inviteCode }) {
+  join(socket, { playerName, lobbyId, inviteCode, deviceId }) {
     let lobby = null;
     if (typeof inviteCode === 'string' && inviteCode.trim()) {
       const code = inviteCode.trim().toUpperCase();
@@ -218,13 +231,13 @@ export class LobbyManager {
       lobby = this.lobbies.get(lobbyId) || null;
     }
     if (!lobby) return { ok: false, error: 'Lobby not found. Please check the invite code.' };
-    // Evict a leftover ghost seat under the same nickname BEFORE the
-    // capacity check, so a returning player is never locked out of a lobby
-    // by their own frozen seat counting toward the player limit.
-    const { replaced, hostEvicted } = lobby.evictSameName(playerName);
+    // Evict this account's leftover ghost seat BEFORE the capacity check,
+    // so a returning player is never locked out of a lobby by their own
+    // frozen seat counting toward the player limit.
+    const { replaced, hostEvicted } = lobby.evictSameAccount(deviceId, playerName);
     if (lobby.players.size >= MAX_PLAYERS) return { ok: false, error: 'That lobby is full (max 8 players).' };
     // Joining mid-series is allowed: the player spectates until the next round.
-    const player = lobby.addPlayer(socket, playerName, lobby.state !== 'lobby');
+    const player = lobby.addPlayer(socket, playerName, lobby.state !== 'lobby', deviceId);
     // The returning host reclaims the crown from their evicted ghost.
     if (hostEvicted) lobby.hostId = socket.id;
     return { ok: true, lobby, player, replaced };

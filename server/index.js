@@ -6,7 +6,7 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 
-import { LobbyManager, sanitizeName, sanitizeLobbyName } from './lobby.js';
+import { LobbyManager, sanitizeName, sanitizeLobbyName, sanitizeDeviceId } from './lobby.js';
 import { RoundManager } from './rounds.js';
 import { GAMES } from './mini-games/index.js';
 import { flush as flushStore } from './persist.js';
@@ -114,6 +114,7 @@ io.on('connection', (socket) => {
       playerName,
       lobbyName: sanitizeLobbyName(data?.lobbyName),
       isPublic: data?.isPublic !== false,
+      deviceId: sanitizeDeviceId(data?.deviceId),
     });
     roundManager.attach(lobby);
     cb({ ok: true, lobby: lobby.serialize() });
@@ -127,12 +128,14 @@ io.on('connection', (socket) => {
       playerName,
       lobbyId: data?.lobbyId,
       inviteCode: data?.inviteCode,
+      deviceId: sanitizeDeviceId(data?.deviceId),
     });
     if (res.ok) {
-      // Nickname takeover / ghost-seat replacement: any same-named seat this
-      // join evicted must not linger in the room. Its drop timer is moot
-      // now, and a still-connected previous client gets pushed back to the
-      // menu (the ghost of a closed tab is usually long gone already).
+      // Account takeover / ghost-seat replacement: any seat this join
+      // evicted (same browser guest ID, or the same legacy nickname) must
+      // not linger in the room. Its drop timer is moot now, and a
+      // still-connected previous client gets pushed back to the menu (the
+      // ghost of a closed tab is usually long gone already).
       for (const ghostId of res.replaced || []) {
         cancelDrop(ghostId);
         const ghost = io.sockets.sockets.get(ghostId);

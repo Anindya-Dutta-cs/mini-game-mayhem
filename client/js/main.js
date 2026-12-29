@@ -49,6 +49,26 @@ refreshNameGate();
 inputName.addEventListener('keydown', (e) => { if (e.key === 'Enter' && nameOk()) btnBrowse.click(); });
 btnBrowse.addEventListener('click', () => { Sfx.unlock(); Sfx.click(); });
 
+/* ---------------- guest account ---------------- */
+
+// The wallet lives on the SERVER under this ID (the Smash Karts pattern):
+// one random token per browser, generated on first visit and kept in
+// localStorage. Same browser -> same coins across tabs, relogs, renames
+// and even server restarts; clearing this site's data starts a fresh
+// account. The nickname above is just a display label - rename freely.
+const DEVICE_KEY = 'mgm-device-id';
+const deviceId = (() => {
+  let id = null;
+  try { id = localStorage.getItem(DEVICE_KEY); } catch { /* storage blocked */ }
+  if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
+    id = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    try { localStorage.setItem(DEVICE_KEY, id); } catch { /* private mode: no persistence */ }
+  }
+  return id;
+})();
+
 /* ---------------- menu ---------------- */
 
 btnBrowse.addEventListener('click', () => {
@@ -61,7 +81,7 @@ $('#form-join').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = inputCode.value.trim().toUpperCase();
   if (!code) return;
-  const res = await emitAck('lobby:join', { playerName: readName(), inviteCode: code });
+  const res = await emitAck('lobby:join', { playerName: readName(), inviteCode: code, deviceId });
   if (!res.ok) return hud.showToast(res.error, 'error');
   enterRoom(res.lobby);
 });
@@ -94,7 +114,7 @@ async function refreshLobbies() {
     btn.textContent = joinable ? (l.state === 'lobby' ? 'Join' : 'Spectate') : 'Full';
     btn.disabled = !joinable;
     btn.addEventListener('click', async () => {
-      const r = await emitAck('lobby:join', { playerName: readName(), lobbyId: l.id });
+      const r = await emitAck('lobby:join', { playerName: readName(), lobbyId: l.id, deviceId });
       if (!r.ok) return hud.showToast(r.error, 'error');
       enterRoom(r.lobby);
     });
@@ -124,6 +144,7 @@ $('#btn-create').addEventListener('click', async () => {
     playerName: readName(),
     lobbyName: $('#input-lobby-name').value.trim(),
     isPublic: $('#input-public').checked,
+    deviceId,
   });
   if (!res.ok) return hud.showToast(res.error, 'error');
   enterRoom(res.lobby);
@@ -156,7 +177,7 @@ function enterRoom(lobby) {
 }
 
 function showRoomPanels(visible) {
-  $('#room-overlay').classList.toggle('hidden', !visible);
+  $('#room-overlay').classList.toggle('hidden', visible === false);
 }
 
 $('#btn-leave').addEventListener('click', () => {

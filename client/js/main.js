@@ -196,7 +196,7 @@ $('#btn-start').addEventListener('click', async () => {
 $('#btn-race').addEventListener('click', async () => {
   Sfx.click();
   const res = await emitAck('race:start', {});
-  if (!res.ok) return hud.showToast(res.error, 'error');
+  if (!res.ok) hud.showToast(res.error, 'error');
   else if (res.track) hud.showToast(`Grid formed at ${res.track} — lights out soon!`);
 });
 

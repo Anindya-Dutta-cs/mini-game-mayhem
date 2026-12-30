@@ -8,9 +8,15 @@
 // (round payouts, joins/leaves, new records), and the write goes through a
 // temp file + rename so a crash mid-write can never corrupt the store.
 //
-// Wallet key = normalized nickname (trimmed + lowercased): your nickname
-// is your account. Two people sharing one name in the same lobby share
-// one wallet - fine for a party game, just pick distinct nicknames.
+// Wallet key = 'd:<deviceId>' for browser-identified players - the
+// guest-account pattern used by Smash Karts & co. The client generates
+// one random ID per browser and sends it with every join, so progress
+// follows the BROWSER, not the (repeatable) nickname; wiping the
+// browser's site data starts a fresh account. Old nickname-keyed entries
+// (pre-device-ID state files) are adopted by the first guest ID that
+// joins with the matching name and owned by that browser from then on.
+// Clients with no guest ID at all (old clients, test bots) fall back to
+// the legacy normalized-nickname key, so nothing breaks mid-rollout.
 //
 // Test isolation: when the process looks like a test run (entry script
 // sits directly in test/ or scripts/), the store silently moves to a
@@ -36,8 +42,9 @@ if (!process.env.MGM_DATA_FILE && isTestEntry) {
 }
 export const DATA_FILE = process.env.MGM_DATA_FILE || DEFAULT_FILE;
 
-// Wallets: normalized nickname -> { coins, score }. While a player is in a
-// lobby this mirrors their live wallet; on removal it is the snapshot they
+// Wallets: account key -> { coins, score } ('d:<deviceId>' for browsers,
+// else the legacy normalized nickname). While a player is in a lobby
+// this mirrors their live wallet; on removal it is the snapshot they
 // come back to.
 const wallets = new Map();
 // All-time highscores: gameId -> record (the exact shape the lobby board
@@ -78,15 +85,34 @@ export function flush() {
   }
 }
 
-// The saved wallet for a nickname, or null for a first-timer.
-export function peekWallet(name) {
+// The key a player's wallet lives under: the browser guest ID when the
+// client sent one, else the legacy normalized nickname.
+const devKey = (deviceId) => 'd:' + String(deviceId).trim().slice(0, 64);
+const keyFor = (player) => (player && player.deviceId ? devKey(player.deviceId) : norm(player && player.name));
+
+// The saved wallet for a player, or null for a first-timer.
+export function peekWallet(name, deviceId) {
+  if (deviceId) {
+    const key = devKey(deviceId);
+    if (wallets.has(key)) return wallets.get(key);
+    // One-time migration: the first browser claiming a legacy
+    // nickname-keyed wallet adopts it, so pre-device-ID saves carry
+    // over - and a second browser reusing that name gets nothing.
+    const legacy = wallets.get(norm(name));
+    if (legacy) {
+      wallets.set(key, legacy);
+      wallets.delete(norm(name));
+      flush();
+    }
+    return legacy || null;
+  }
   return wallets.get(norm(name)) || null;
 }
 
 // Mirror a live player's coins + score into the store and flush.
 export function saveWallet(player) {
   if (!player || typeof player.name !== 'string' || !player.name.trim()) return;
-  wallets.set(norm(player.name), { coins: int(player.coins), score: int(player.score) });
+  wallets.set(keyFor(player), { coins: int(player.coins), score: int(player.score) });
   flush();
 }
 
@@ -95,7 +121,7 @@ export function saveWallet(player) {
 export function saveWallets(players) {
   for (const p of players) {
     if (p && typeof p.name === 'string' && p.name.trim()) {
-      wallets.set(norm(p.name), { coins: int(p.coins), score: int(p.score) });
+      wallets.set(keyFor(p), { coins: int(p.coins), score: int(p.score) });
     }
   }
   flush();

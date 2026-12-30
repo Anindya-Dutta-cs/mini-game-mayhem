@@ -1,6 +1,7 @@
 // Lobbies: creation, joining (public list or private invite code), leaving,
 // host transfer, kick support and the per-player state used by the game loop.
 import crypto from 'node:crypto';
+import { peekWallet, saveWallet, recordsMap, saveRecord } from './persist.js';
 
 export const MAX_PLAYERS = 8;
 
@@ -27,10 +28,20 @@ export function sanitizeLobbyName(raw) {
   return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 24);
 }
 
+// Browser guest IDs (see server/persist.js): UUID-ish tokens the client
+// generates on first visit and keeps in localStorage - the wallet account.
+// Tightened to a conservative charset + length; anything else is treated
+// as "no guest ID" and falls back to the legacy nickname behavior.
+export function sanitizeDeviceId(raw) {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(/[^A-Za-z0-9-]/g, '').slice(0, 64);
+  return cleaned.length >= 8 ? cleaned : '';
+}
+
 let nextLobbyNum = 1;
 
 export class Lobby {
-  constructor({ hostSocket, playerName, lobbyName, isPublic }) {
+  constructor({ hostSocket, playerName, lobbyName, isPublic, deviceId }) {
     this.id = 'L' + nextLobbyNum++ + '-' + crypto.randomBytes(3).toString('hex');
     this.name = lobbyName || `${playerName}'s Lobby`;
     this.isPublic = !!isPublic;
@@ -38,21 +49,45 @@ export class Lobby {
     this.hostId = hostSocket.id;
     this.state = 'lobby'; // lobby | lottery | in-game
     this.players = new Map(); // socketId -> player
-    this.addPlayer(hostSocket, playerName, false);
+    // All-time game records for the Highscores section of the lobby board:
+    // gameId -> { gameName, name, colorIndex, display, value, better }.
+    // `value` + `better` are kept so the next candidate for the same game can
+    // be compared against the standing record. The Map is the shared,
+    // persistent all-time board (see server/persist.js): every lobby shows
+    // the same standings, and they survive empty lobbies and restarts.
+    // Alongside them the wins bank behind the default highscore metric:
+    // gameId -> Map(playerId -> wins) - session-lifetime, not persisted.
+    this.records = recordsMap();
+    this.winCounts = new Map();
+    this.addPlayer(hostSocket, playerName, false, deviceId);
   }
 
-  addPlayer(socket, name, spectate = false) {
+  addPlayer(socket, name, spectate = false, deviceId = null) {
     const colorIndex = this.freeColorIndex();
     const angle = this.players.size * (Math.PI / 4);
+    // Returning player? Progress follows the browser (the Smash Karts
+    // guest-account pattern): the client keeps a random guest ID in
+    // localStorage and sends it with every join, so coins and the current
+    // session score come back under ANY nickname - close the tab, rename
+    // yourself, even restart the server, nothing is lost. Clearing the
+    // browser's site data starts a fresh account. Clients without a guest
+    // ID fall back to the legacy nickname lookup (see server/persist.js).
+    const saved = peekWallet(name, deviceId);
     const player = {
       id: socket.id,
       name,
+      deviceId: deviceId || null,
       colorIndex,
       x: +(Math.cos(angle) * 6).toFixed(2),
       y: 0,
       z: +(Math.sin(angle) * 6).toFixed(2),
       yaw: 0,
-      score: 0,
+      score: saved ? saved.score : 0,
+      // Coin wallet: everything this player has earned (placement payouts +
+      // coins picked up in-game). Unlike `score` it survives across party
+      // sessions AND across relogs/restarts via the persistent store — the
+      // shop/customisation economy spends from it.
+      coins: saved ? saved.coins : 0,
       // gameplay flags (server-authoritative)
       spec: spectate,     // spectator: joined mid-series, waits for the next round
       alive: !spectate,
@@ -79,8 +114,66 @@ export class Lobby {
     return 0;
   }
 
+  // One seat per ACCOUNT (the browser guest ID; clients without one fall
+  // back to the nickname). A rejoiner on a brand-new socket replaces the
+  // seat their old connection left behind - normally the disconnected
+  // "ghost" held open while the brief-disconnect grace window runs out.
+  // removePlayer banks the ghost's live coins/score into the persistent
+  // wallet first, so the fresh seat built right after inherits the newest
+  // values (the wallet map is only flushed at payouts and removals, so it
+  // can lag the live seat).
+  //
+  // Different browsers may share a nickname: they are separate accounts
+  // with separate wallets and separate seats - the name is just a label.
+  evictSameAccount(deviceId, name) {
+    const key = deviceId ? 'd:' + deviceId : String(name ?? '').trim().toLowerCase();
+    const seatKey = (p) => (p.deviceId ? 'd:' + p.deviceId : String(p.name ?? '').trim().toLowerCase());
+    const replaced = [];
+    let hostEvicted = false;
+    if (!key) return { replaced, hostEvicted };
+    for (const [id, p] of [...this.players]) {
+      if (seatKey(p) === key) {
+        if (this.hostId === id) hostEvicted = true;
+        this.removePlayer(id); // banks the wallet, deletes the seat
+        replaced.push(id);
+      }
+    }
+    return { replaced, hostEvicted };
+  }
+
   removePlayer(id) {
+    // Bank the wallet before the seat goes away, so every departure path
+    // (voluntary leave, kick, brief-disconnect grace expiry, empty-lobby
+    // cleanup) leaves the coins/score snapshot ready for a rejoin.
+    const p = this.players.get(id);
+    if (p) saveWallet(p);
     this.players.delete(id);
+  }
+
+  // Records one game's best round performance. Called by the round manager
+  // after every finished round with the game's highscore() candidate.
+  // `better` picks the comparison: 'max' (coins, splats, wins) or 'min'
+  // (times). New records land on the board via the next lobby:state.
+  recordResult(gameDef, cand) {
+    if (!gameDef || !cand) return;
+    const cur = this.records.get(gameDef.id);
+    const better = cand.better === 'min'
+      ? !cur || cand.value < cur.value
+      : !cur || cand.value > cur.value;
+    if (!better) return;
+    this.records.set(gameDef.id, {
+      gameId: gameDef.id,
+      gameName: gameDef.name,
+      name: cand.name,
+      colorIndex: cand.colorIndex,
+      display: cand.display,
+      // The next candidate compares against these.
+      value: cand.value,
+      better: cand.better === 'min' ? 'min' : 'max',
+    });
+    // this.records aliases the shared all-time board - persist the new
+    // record so it outlives the lobby and the server process.
+    saveRecord(this.records.get(gameDef.id));
   }
 
   // If the host left, hand the crown to the earliest remaining player.
@@ -101,11 +194,13 @@ export class Lobby {
       state: this.state,
       hostId: this.hostId,
       maxPlayers: MAX_PLAYERS,
+      records: [...this.records.values()],
       players: [...this.players.values()].map((p) => ({
         id: p.id,
         name: p.name,
         colorIndex: p.colorIndex,
         score: p.score,
+        coins: p.coins,
         spec: p.spec,
         conn: p.connected !== false, // false: seat held during a brief disconnect
       })),
@@ -118,8 +213,8 @@ export class LobbyManager {
     this.lobbies = new Map();
   }
 
-  createLobby({ hostSocket, playerName, lobbyName, isPublic }) {
-    const lobby = new Lobby({ hostSocket, playerName, lobbyName, isPublic });
+  createLobby({ hostSocket, playerName, lobbyName, isPublic, deviceId }) {
+    const lobby = new Lobby({ hostSocket, playerName, lobbyName, isPublic, deviceId });
     do {
       lobby.inviteCode = genCode();
     } while ([...this.lobbies.values()].some((l) => l.inviteCode === lobby.inviteCode));
@@ -127,7 +222,7 @@ export class LobbyManager {
     return lobby;
   }
 
-  join(socket, { playerName, lobbyId, inviteCode }) {
+  join(socket, { playerName, lobbyId, inviteCode, deviceId }) {
     let lobby = null;
     if (typeof inviteCode === 'string' && inviteCode.trim()) {
       const code = inviteCode.trim().toUpperCase();
@@ -136,10 +231,16 @@ export class LobbyManager {
       lobby = this.lobbies.get(lobbyId) || null;
     }
     if (!lobby) return { ok: false, error: 'Lobby not found. Please check the invite code.' };
+    // Evict this account's leftover ghost seat BEFORE the capacity check,
+    // so a returning player is never locked out of a lobby by their own
+    // frozen seat counting toward the player limit.
+    const { replaced, hostEvicted } = lobby.evictSameAccount(deviceId, playerName);
     if (lobby.players.size >= MAX_PLAYERS) return { ok: false, error: 'That lobby is full (max 8 players).' };
     // Joining mid-series is allowed: the player spectates until the next round.
-    const player = lobby.addPlayer(socket, playerName, lobby.state !== 'lobby');
-    return { ok: true, lobby, player };
+    const player = lobby.addPlayer(socket, playerName, lobby.state !== 'lobby', deviceId);
+    // The returning host reclaims the crown from their evicted ghost.
+    if (hostEvicted) lobby.hostId = socket.id;
+    return { ok: true, lobby, player, replaced };
   }
 
   leave(socket) {

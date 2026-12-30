@@ -68,6 +68,32 @@ export class CoinRush extends BaseGame {
       .map((p) => ({ id: p.id, detail: `${this.counts.get(p.id) || 0} coins` }));
   }
 
+  // Wallet payout hook (rounds.js endRound): every coin picked up during
+  // the rush lands in the player's persistent lobby wallet, on top of the
+  // standard placement payout.
+  payout() {
+    return new Map(this.counts);
+  }
+
+  // Record candidate: the biggest single-rush coin haul. No coins grabbed,
+  // no record.
+  highscore() {
+    let topP = null;
+    let topN = 0;
+    for (const p of this.players) {
+      const n = this.counts.get(p.id) || 0;
+      if (n > topN) {
+        topP = p;
+        topN = n;
+      }
+    }
+    if (!topP || topN <= 0) return null;
+    return {
+      id: topP.id, name: topP.name, colorIndex: topP.colorIndex,
+      value: topN, display: `${topN} coin${topN === 1 ? '' : 's'}`, better: 'max',
+    };
+  }
+
   state() {
     return {
       t: Math.max(0, Math.ceil(this.timeLeft)),

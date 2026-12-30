@@ -119,6 +119,7 @@ export function showRoundEnd(data) {
       <span class="dot" style="background:${color}"></span>
       <span class="rname">${escapeHtml(p.name)}</span>
       <span class="delta">${escapeHtml(p.detail || '')} +${p.pts}</span>
+      <b class="coin-gain" title="Coins earned this round"><span class="lb-coin"></span>+${p.coinsEarned ?? 0}</b>
       <b class="score">${p.totalScore}</b>
     </div>`;
   }).join('');
@@ -138,6 +139,7 @@ export function showGameOver(data, onContinue) {
       <span class="rank">${medal}</span>
       <span class="dot" style="background:${color}"></span>
       <span class="rname">${escapeHtml(p.name)}</span>
+      <span class="final-coins" title="Coin wallet"><span class="lb-coin"></span>${p.coins ?? 0}</span>
       <b class="score">${p.score}</b>
     </div>`;
   }).join('');

@@ -13,11 +13,13 @@ export class MazeDash extends BaseGame {
     this.S = 3;
     this.walls = [];
     this.finished = [];
+    this.finishTimes = new Map(); // playerId -> seconds taken to reach the beacon
   }
 
   init() {
     this.buildMaze();
     this.finished = [];
+    this.finishTimes.clear();
     const half = (this.N - 1) / 2;
     this.finish = { x: (this.N - 1 - half) * this.S, z: (this.N - 1 - half) * this.S };
     for (const p of this.players) {
@@ -90,6 +92,7 @@ export class MazeDash extends BaseGame {
         p.alive = false;
         p.st = 'finish';
         this.finished.push(p.id);
+        this.finishTimes.set(p.id, +(this.constructor.duration * this.timeScale - this.timeLeft).toFixed(1));
       }
     }
   }
@@ -106,6 +109,27 @@ export class MazeDash extends BaseGame {
       .sort((a, b) => a.d - b.d);
     const order = [...this.finished, ...rest.map((r) => r.p.id)];
     return order.map((id) => ({ id, detail: done.has(id) ? 'finished' : 'DNF' }));
+  }
+
+  // Record candidate: the fastest finish. Nobody reached the beacon -> no
+  // record (a maze DNF is not worth one).
+  highscore() {
+    let topId = null;
+    let topT = Infinity;
+    for (const [id, t] of this.finishTimes) {
+      if (t < topT) {
+        topId = id;
+        topT = t;
+      }
+    }
+    const p = topId && this.players.find((q) => q.id === topId);
+    if (!p) return null;
+    const m = Math.floor(topT / 60);
+    const s = (topT % 60).toFixed(1).padStart(4, '0');
+    return {
+      id: p.id, name: p.name, colorIndex: p.colorIndex,
+      value: topT, display: `${m}:${s}`, better: 'min',
+    };
   }
 
   state() {

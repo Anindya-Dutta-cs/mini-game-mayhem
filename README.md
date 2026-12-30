@@ -11,7 +11,8 @@ Create a lobby with friends, spin the wheel to draw your game lineup, and battle
 - **Spin-wheel game picks**: the mini-game lineup is drawn by the wheel; with 4 or fewer players in the lobby each person spins **twice**, otherwise once
 - **Public lobbies** show up in the lobby browser; **private lobbies** are joinable only via a 6-character invite code
 - 6 built-in mini games, all implementing one unified interface — new games plug in with no extra wiring
-- Points system: each game awards points by placement (5 / 3 / 2 / 1...), and the final standings crown a champion
+- Points **and coins** system: each game awards points by placement (5 / 3 / 2 / 1...) and pays a coin placement payout (15 / 10 / 6 / 4...) into every player's wallet — coins picked up in Coin Rush land there too. The final standings crown a champion
+- **Coins & scores board**: the top-right of the lobby shows every player's coin wallet and session points, plus the all-time per-game highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts) — wallets and records persist across relogs and server restarts, keyed to each browser's guest account
 - The host can kick players; players who join mid-game auto-spectate (and auto-join next round); disconnects are cleaned up automatically
 - No build step: `npm install && npm start` and you are running
 
@@ -35,6 +36,7 @@ Then set the visibility of port **3000** to Public in the Ports panel, and share
 
 > Tip: the environment variable `MGM_TIME_SCALE=0.25` scales all game durations to 1/4,
 > which is handy for quick demos and testing (e.g. `MGM_TIME_SCALE=0.25 npm start`).
+> `MGM_MIN_PLAYERS=1` lets a lone host spin the wheel for solo testing (by default a party session needs 2 players).
 
 ## Controls
 
@@ -82,10 +84,26 @@ scoreboard. Full details, physics equations and tuning guide:
 
 ## Lobby System
 
+- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the all-time per-game highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts). Wallets and records are **persistent**: they survive closing the tab, rejoining later and even a full server restart (see [Persistence](#persistence) below)
 - When creating a lobby you choose **Public** (appears in the lobby browser) or **Private** (invite code only)
 - Every lobby gets a 6-character invite code (e.g. `7H9ZHA`) that anyone in it can copy and share
 - If the host leaves, ownership passes to the next player automatically; the host can also remove troublemakers
 - Players who join mid-game are seated in spectate mode and return to the hub for the next round
+
+## Persistence
+
+Coins, session scores and the all-time highscore records are kept in a single JSON
+file on the server, `data/state.json` (gitignored), through a tiny no-dependency
+store ([server/persist.js](server/persist.js)):
+
+- **Your browser is your account** — the client keeps a random guest ID in localStorage and sends it with every join, so your coin wallet and the current session's score come back on any rejoin with the same browser, even under a different nickname, a different IP or after a full server restart
+- **Clearing your browser's site data resets progress** — the guest ID is the only identity, so wiping it (cookies & site data, not just the cache) starts a fresh account; there is nothing to log in to
+- **Duplicate nicknames are fine** — two browsers using the same name get separate seats and separate wallets; the nickname is just a display label, rename freely
+- **Payouts are banked to disk immediately** at the end of every round, so a crash, a Ctrl-C or a killed browser can never lose coins that were already earned
+- **Highscores are all-time and shared**: every lobby shows the same records board, and a new record set in any lobby outlives the lobby and the server process
+- Session points reset naturally when a new party session starts (the wheel or a race) — that's the match score, not your wallet
+- `data/` is gitignored; delete `data/state.json` anytime to wipe the board. Set `MGM_DATA_FILE=/path/to/state.json` to relocate the store (tests do exactly that to stay isolated)
+- Pre-upgrade saves keyed by nickname are adopted by the first browser that joins with the matching name; clients with no guest ID (old clients, test bots) keep the legacy nickname behavior
 
 ## Project Structure
 
@@ -129,14 +147,14 @@ scripts/check.js        Repo-wide syntax check
 | C→S | `race:start` / `race:car` `{x,y,z,yaw,vx,vz,…}` | Grand Prix: host launches the race / car-state heartbeat (server validates laps itself) |
 | S→C | `race:lap` / `race:cp` / `race:finish` / `race:dnf` / `race:bump` | Grand Prix race events (retirements, car-to-car impulses) |
 | C→S | `chat:send` `{text}` | Lobby chat |
-| S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state |
+| S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state (lobby:state also carries the `records` for the coins/scores board) |
 | S→C | `lottery:turn` / `lottery:result` / `lottery:complete` | Wheel flow |
 | S→C | `game:state` `{game, meta, ...}` | Round start (includes one-shot static data `meta`) |
 | S→C | `game:countdown` `{t}` / `game:begin` `{endsAt}` | 3-2-1 countdown / go |
 | S→C | `world:snapshot` `{players, g}` | 20Hz snapshot (players + dynamic game state) |
 | S→C | `game:push` `{a, d, hits}` | Sumo push impact: attacker id, direction, victims hit (server-authoritative) |
 | S→C | `game:boom` `{x, z, victim, rd, kn}` | Bomb Tag explosion: epicentre, victim, round, knocked-back ids (drives blast visuals + sound) |
-| S→C | `round:end` / `game:over` / `chat:message` | Round results / final standings / chat |
+| S→C | `round:end` / `game:over` / `chat:message` | Round results (with per-player `coinsEarned`) / final standings (with wallets) / chat |
 
 ## Adding a New Mini Game
 
@@ -148,6 +166,8 @@ scripts/check.js        Repo-wide syntax check
    - `onPlayerLeft(id)`: a player disconnected mid-round
    - `isOver()`: when this round ends
    - `getResults()`: return `[{id, detail}]` sorted by placement
+   - `payout()` *(optional)*: return a `Map` of playerId -> coins collected in-game, paid into wallets on top of the placement payout (see `coin-rush.js`)
+   - `highscore()` *(optional)*: return the round's record candidate `{id, name, colorIndex, value, display, better}` for the lobby's Highscores board — `better: 'max'` or `'min'` picks the comparison. The default banks a win per survivor and records the top win count; games with a natural metric override it (see `coin-rush.js`, `maze-dash.js`)
    - `serializeStatic()`: one-shot static data (sent with `game:state`)
    - `state()`: per-frame dynamic data (sent as `world:snapshot.g`)
    - Static properties: `id` / `duration` (seconds) / `bump` (players shove each other) / `movement` (`standard` or `custom` for custom movement)

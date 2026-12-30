@@ -87,6 +87,26 @@ export class GrandPrix extends BaseGame {
     return this.race ? this.race.getResults() : [];
   }
 
+  // Record candidate: the winner's total race time. Retirements and races
+  // without a classified finisher set no record.
+  highscore() {
+    if (!this.race) return null;
+    let top = null;
+    for (const c of this.race.cars.values()) {
+      if (c.left || c.dnf || !c.finished) continue;
+      if (!top || c.finishTime < top.finishTime) top = c;
+    }
+    const p = top && this.players.find((q) => q.id === top.id);
+    if (!p || !Number.isFinite(top.finishTime)) return null;
+    const t = top.finishTime;
+    const m = Math.floor(t / 60);
+    const s = Math.floor(t % 60).toString().padStart(2, '0');
+    return {
+      id: p.id, name: p.name, colorIndex: p.colorIndex,
+      value: t, display: `${m}:${s} race`, better: 'min',
+    };
+  }
+
   state() {
     return this.race ? this.race.snapshot() : {};
   }

@@ -5,6 +5,11 @@
 // Run: node test/smoke.js
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+// Pin the persistence store to a throwaway tmp file BEFORE the real server
+// is spawned below - the spawned child inherits the path through the
+// environment, so this test can never write bot wallets/records into the
+// developer's real data/state.json.
+import '../server/persist.js';
 import { io } from 'socket.io-client';
 
 const PORT = 3137;

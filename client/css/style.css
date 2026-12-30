@@ -288,13 +288,116 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
 .room-actions { display: flex; align-items: center; gap: 14px; }
 .room-actions .hint { flex: 1; }
 
-/* chat */
-.chat {
+/* right column of the lobby: coins/scores board pinned to the top-right,
+   chat tucked in below it. The column stretches to the bottom so the chat
+   keeps its height no matter how tall the board grows (8 rows max). */
+#room-right {
   position: absolute;
   top: 18px;
   right: 18px;
+  bottom: 18px;
   width: min(92vw, 300px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: none;
+}
+
+/* coins & scores board */
+#lobby-board {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 13px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+}
+.lb-head { display: flex; align-items: baseline; gap: 8px; }
+.lb-title { font-size: 12px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); }
+.lb-note { margin-left: auto; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.lb-cols { display: flex; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+.lb-cols::before { content: ""; flex: 1; }
+.lb-cols span { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.lb-col-coins { width: 46px; text-align: right; }
+.lb-col-pts { width: 30px; text-align: right; }
+.lb-rows { display: flex; flex-direction: column; gap: 5px; }
+.lb-row { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; border-radius: 7px; padding: 3px 5px; margin: 0 -5px; }
+.lb-row .dot { width: 10px; height: 10px; }
+.lb-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-coins {
+  width: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font: 700 13px ui-monospace, monospace;
+  color: var(--accent);
+}
+.lb-coin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  background: radial-gradient(circle at 32% 30%, #ffe99a, #f08c00 78%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.lb-pts { width: 30px; text-align: right; font: 700 13px ui-monospace, monospace; color: var(--accent-2); }
+.lb-row.me { background: rgba(255, 212, 59, 0.1); }
+.lb-row.me .lb-name { color: var(--accent); }
+.lb-row.dc { opacity: 0.55; }
+
+/* highscores section of the board */
+.lb-records-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  margin-top: 4px;
+}
+.lb-records { display: flex; flex-direction: column; gap: 5px; }
+.lb-rec { display: flex; align-items: center; gap: 8px; font-size: 11.5px; min-width: 0; }
+.lb-rec-game {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lb-rec-holder { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 700; }
+.lb-rec-holder .dot { width: 8px; height: 8px; }
+.lb-rec-holder .lb-rec-val { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-rec-empty { color: var(--muted); font-size: 11.5px; font-style: italic; padding: 1px 0; }
+
+/* coin chips in the round-end / final-standings modals */
+.result-row .coin-gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 12px ui-monospace, monospace;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.result-row .final-coins {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 13px ui-monospace, monospace;
+  color: var(--accent);
+  white-space: nowrap;
+}
+/* the wallet chip pushes in first; the score rides right after it */
+#game-over-rows .result-row b.score { margin-left: 0; }
+
+/* chat */
+.chat {
+  flex: 0 1 auto;
   height: min(52vh, 430px);
+  min-height: 0;
+  width: auto;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -600,6 +703,14 @@ input::placeholder { color: rgba(154, 163, 199, 0.55); }
   .chat { display: none; }
   .room-main { width: min(94vw, 340px); }
   .player-grid { grid-template-columns: 1fr; }
+  /* Slim the board and tuck it into the bottom-right corner so it never
+     fights the room panel for space on small screens. */
+  #room-right { top: auto; bottom: 14px; right: 14px; width: 190px; }
+  #lobby-board { padding: 10px 12px; }
+  .lb-col-coins, .lb-coins { width: 38px; }
+  .lb-col-pts, .lb-pts { width: 26px; }
+  .lb-name { font-size: 12px; }
+  .lb-rec { font-size: 10.5px; }
 }
 
 

@@ -208,6 +208,10 @@ export class Lobby {
         colorIndex: p.colorIndex,
         score: p.score,
         coins: p.coins,
+        // Shop items this player owns. The Customise grid needs it to tell
+        // "Buy" from "Wear" cards after a purchase; travels with the same
+        // lobby:state that carries coins and equipped.
+        owned: [...(p.owned || [])],
         // Worn shop items, slot -> itemId (null when bare). Clients render
         // these on the character in the lobby AND in every mini-game.
         equipped: { ...p.equipped },

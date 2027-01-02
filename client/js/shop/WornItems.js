@@ -14,6 +14,13 @@ import { loadCatalog, makeItemInstance } from './ShopAssets.js';
 
 const _v = new THREE.Vector3();
 
+// THREE's GLTFLoader sanitizes node names when it builds the bone objects
+// ("mixamorig:Head_06" in the GLB becomes "mixamorigHead_06" in the scene
+// graph - the ':' is not a valid identifier character and gets stripped).
+// The catalog stores the raw GLB names, so both the skeleton index and the
+// lookups go through the same normalization to stay in sync.
+const normBoneName = (n) => String(n || '').replace(/[^a-zA-Z0-9_]/g, '');
+
 export class WornItems {
   // playerGroup: the player's THREE.Group (items join the group, so they
   // inherit the player yaw and move with the player between snapshots).
@@ -34,9 +41,24 @@ export class WornItems {
     this.bones.clear();
     if (!charRoot) return;
     charRoot.traverse((o) => {
-      if (o.isBone) this.bones.set(o.name, o);
+      if (o.isBone) this.bones.set(normBoneName(o.name), o);
     });
+    // An item may have mounted while the character GLB was still
+    // downloading: the bone lookup came back empty then, so the item was
+    // left sitting at the player-group origin (the feet). Now that the
+    // skeleton exists, re-resolve every worn item onto its proper bone.
+    for (const entry of this.worn.values()) {
+      entry.bone = this._boneFor(entry.fit);
+      this._place(entry);
+    }
     if (this.lastEquipped) this.setEquipped(this.lastEquipped);
+  }
+
+  // Bone object for a catalog fit (normalized lookup, null while the
+  // character model has not loaded yet).
+  _boneFor(fit) {
+    const name = normBoneName((fit && fit.bone) || 'mixamorig:Hips_01');
+    return this.bones.get(name) || null;
   }
 
   // equipped: { hat, wig, shirt, pants, dress } -> itemId | null.
@@ -82,8 +104,7 @@ export class WornItems {
         instance.scale.setScalar(fit.scale || 1);
         if (fit.rot) instance.rotation.set(fit.rot[0] || 0, fit.rot[1] || 0, fit.rot[2] || 0);
         instance.position.set(0, 0, 0);
-        const boneName = fit.bone || 'mixamorig:Hips_01';
-        const bone = this.bones.get(boneName) || null;
+        const bone = this._boneFor(fit);
         const entry = { id, slot, instance, fit, bone, offset: new THREE.Vector3(...(fit.pos || [0, 0, 0])) };
         this.worn.set(slot, entry);
         this.group.add(instance);
@@ -96,7 +117,7 @@ export class WornItems {
   }
 
   _place(entry) {
-    if (!entry.bone) return;
+    if (!entry.bone) return; // character not loaded yet; attachCharacter re-places
     entry.bone.getWorldPosition(_v);
     _v.add(entry.offset); // catalog fit offset, authored on a yaw-0 character
     // Bone position is WORLD; the item is a child of the player group

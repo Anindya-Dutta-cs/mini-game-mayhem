@@ -164,6 +164,11 @@ function enterRoom(lobby) {
   app.lobby = lobby;
   app.env = 'hub';
   app.specAnnounced = false;
+  // The create/join ACKs carry the full lobby payload but the server only
+  // broadcasts lobby:state to the room on joins (never on create), so feed
+  // the shop here too: the Customise button must be visible from the very
+  // first moment of hosting, not just after the next lobby:state broadcast.
+  shopUI.onLobbyState(lobby);
   if (!app.scene) {
     app.scene = new GameScene({
       canvas: $('#game-canvas'),
@@ -177,6 +182,12 @@ function enterRoom(lobby) {
   if (me) app.scene.setLocalPlayer(socket.id, me);
   app.scene.setEnvironment('hub');
   app.scene.inputFrozen = false;
+  // Same reason as the shop feed above: without a lobby:state broadcast
+  // (create path), previously-bought outfits would stay invisible on entry.
+  // Apply the equipped rows from the ACK payload so the outfit is on from
+  // the first frame; later broadcasts refresh it as usual.
+  app.scene.appLobby = lobby;
+  app.scene.applyEquipped(lobby.players || []);
   hud.hideHud();
   showRoomPanels(true);
 }

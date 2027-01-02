@@ -84,7 +84,7 @@ scoreboard. Full details, physics equations and tuning guide:
 
 ## Lobby System
 
-- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the all-time highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts). Wallets and records are **persistent**: they survive closing the tab, rejoining later and even a full server restart (see [Persistence](#persistence) below)
+- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the all-time per-game highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts). Wallets and records are **persistent**: they survive closing the tab, rejoining later and even a full server restart (see [Persistence](#persistence) below)
 - Below the coin rows sits the **Customise** button — it opens the shop pop-up (see [Shop & Customisation](#shop--customisation))
 - When creating a lobby you choose **Public** (appears in the lobby browser) or **Private** (invite code only)
 - Every lobby gets a 6-character invite code (e.g. `7H9ZHA`) that anyone in it can copy and share

@@ -24,6 +24,23 @@ npm start
 # Open http://localhost:3000
 ```
 
+The server answers **both** `http://localhost:3000` and `https://localhost:3000`
+on the single port (see *HTTPS on localhost* below), so browsers that
+force-upgrade localhost to `https://` still open the game.
+
+### HTTPS on localhost
+
+Some browsers force `https://localhost:3000` (Chrome's HTTPS-First mode, a
+stale HSTS entry, or an `https://` bookmark), which a plain-HTTP dev server
+can never answer. `npm start` therefore listens for both protocols on the same
+port using the committed self-signed development certificate in
+`server/dev-certs/`:
+
+- the first `https://` visit shows a "Your connection is not private" page - click **Advanced -> Proceed to localhost** once, and the game (including its WebSocket) works over TLS
+- to remove the warning permanently, trust the certificate in your OS keystore (instructions in `server/dev-certs/README.md`)
+- `http://localhost:3000` keeps working exactly as before
+- if port 3000 is busy, the server says so and you can run `PORT=3001 npm start`
+
 **Running in a GitHub Codespace**:
 
 ```bash

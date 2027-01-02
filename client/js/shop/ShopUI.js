@@ -199,12 +199,24 @@ export class ShopUI {
     };
     this.prev.scene.background = new THREE.Color(0x10141f);
     this.prev.scene.add(this.prev.group);
-    this.prev.scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4160, 1.4));
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    // Bright three-point lighting so worn items read clearly in the try-on:
+    // Sketchfab garment materials are mostly rough (near-Lambert) and would
+    // turn muddy under the scene lighting used in games.
+    this.prev.scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4160, 2.1));
+    const key = new THREE.DirectionalLight(0xffffff, 2.6);
     key.position.set(2.5, 4, 3);
     this.prev.scene.add(key);
-    this.prev.camera.position.set(0, 1.35, 3.4);
-    this.prev.camera.lookAt(0, 1.0, 0);
+    const fill = new THREE.DirectionalLight(0xdfe8ff, 1.2);
+    fill.position.set(-3, 2.2, 2.5);
+    this.prev.scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.0);
+    rim.position.set(0, 3, -4);
+    this.prev.scene.add(rim);
+    // Frame the FULL dressed character: the stick figure is chibi-proportioned
+    // (its head crown reaches ~2.05, plus worn hats reach ~2.4), so aim a
+    // little higher and stand a little further back than for a 1.8 figure.
+    this.prev.camera.position.set(0, 1.6, 4.2);
+    this.prev.camera.lookAt(0, 1.1, 0);
     const stage = new THREE.Mesh(
       new THREE.CylinderGeometry(1.1, 1.2, 0.08, 40),
       new THREE.MeshStandardMaterial({ color: 0x2b3350, roughness: 0.6 })
@@ -227,8 +239,14 @@ export class ShopUI {
 
   _resize() {
     if (!this.prev) return;
+    const canvas = $('#shop-preview-canvas');
     const box = $('#shop-preview');
-    const w = Math.max(180, box.clientWidth), h = Math.max(220, box.clientHeight);
+    // Size from the CANVAS' own CSS box so the WebGL buffer matches what is
+    // displayed 1:1 (a DPR-scaled buffer on a smaller CSS box both squashes
+    // the image vertically and mismatches the camera aspect).
+    const w = Math.max(180, canvas.clientWidth || box.clientWidth);
+    const h = Math.max(220, canvas.clientHeight || box.clientHeight);
+    this.prev.renderer.setPixelRatio(1);
     this.prev.renderer.setSize(w, h, false);
     this.prev.camera.aspect = w / h;
     this.prev.camera.updateProjectionMatrix();

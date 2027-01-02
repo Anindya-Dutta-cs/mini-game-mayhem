@@ -2,6 +2,7 @@
 // host transfer, kick support and the per-player state used by the game loop.
 import crypto from 'node:crypto';
 import { peekWallet, saveWallet, recordsMap, saveRecord } from './persist.js';
+import { emptyEquipped } from './shop.js';
 
 export const MAX_PLAYERS = 8;
 
@@ -88,6 +89,12 @@ export class Lobby {
       // sessions AND across relogs/restarts via the persistent store — the
       // shop/customisation economy spends from it.
       coins: saved ? saved.coins : 0,
+      // Shop state travels with the wallet: items this account has bought,
+      // and the per-slot outfit currently worn. The live player object is
+      // the single source of truth while seated; saveWallet mirrors it to
+      // disk on every change.
+      owned: saved ? [...(saved.owned || [])] : [],
+      equipped: saved ? { ...(saved.equipped || emptyEquipped()) } : emptyEquipped(),
       // gameplay flags (server-authoritative)
       spec: spectate,     // spectator: joined mid-series, waits for the next round
       alive: !spectate,
@@ -201,6 +208,9 @@ export class Lobby {
         colorIndex: p.colorIndex,
         score: p.score,
         coins: p.coins,
+        // Worn shop items, slot -> itemId (null when bare). Clients render
+        // these on the character in the lobby AND in every mini-game.
+        equipped: { ...p.equipped },
         spec: p.spec,
         conn: p.connected !== false, // false: seat held during a brief disconnect
       })),

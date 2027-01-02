@@ -100,6 +100,8 @@
               <span class="lb-col-pts">pts</span>
             </div>
             <div id="lb-rows" class="lb-rows"></div>
+            <!-- Shop entry: sits directly under the coins/scores rows -->
+            <button id="btn-customise" class="btn accent shop-entry hidden">Customise</button>
             <div class="lb-records-head">
               <span class="lb-title">Highscores</span>
               <span class="lb-note">records</span>
@@ -125,6 +127,25 @@
         </div>
         <div id="lottery-status" class="lottery-status">Waiting...</div>
         <button id="btn-spin" class="btn accent big hidden">SPIN!</button>
+      </div>
+
+      <!-- Shop / customise pop-up -->
+      <div id="shop-overlay" class="shop-overlay hidden">
+        <div id="shop-modal" class="shop-modal glass">
+          <div class="shop-head">
+            <h3>CUSTOMISE</h3>
+            <div class="shop-coins"><span class="lb-coin"></span><b id="shop-coins">0</b></div>
+            <button id="shop-close" class="btn shop-close-btn" title="Close">Close</button>
+          </div>
+          <div id="shop-tabs" class="shop-tabs"></div>
+          <div class="shop-body">
+            <div id="shop-grid" class="shop-grid"></div>
+            <div id="shop-preview" class="shop-preview">
+              <canvas id="shop-preview-canvas"></canvas>
+              <div class="shop-preview-hint">Live try-on — select any item to see it on you before buying</div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Draw results -->

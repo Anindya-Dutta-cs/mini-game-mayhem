@@ -9,7 +9,8 @@ import { Server } from 'socket.io';
 import { LobbyManager, sanitizeName, sanitizeLobbyName, sanitizeDeviceId } from './lobby.js';
 import { RoundManager } from './rounds.js';
 import { GAMES } from './mini-games/index.js';
-import { flush as flushStore } from './persist.js';
+import { flush as flushStore, saveWallet } from './persist.js';
+import { buyItem, equipItem, unequipSlot, catalogItems, SLOTS } from './shop.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT, 10) || 3000;
@@ -151,6 +152,74 @@ io.on('connection', (socket) => {
     } else {
       cb(res);
     }
+  });
+
+  // The shop catalog (prices/rules live server-side; the client renders it).
+  // Read-only, so a plain callback answer is all that is needed.
+  socket.on('shop:list', (payload = {}, cb) => {
+    if (typeof cb !== 'function') return;
+    try {
+      cb({ ok: true, items: catalogItems() });
+    } catch (err) {
+      cb({ ok: false, error: 'Shop is unavailable.' });
+    }
+  });
+
+  // Buy an item: validates the item, the coin balance and double-buys,
+  // then debits the wallet and persists it immediately (same guarantee as
+  // round payouts). The live seat is updated in the same tick so the very
+  // next lobby:state shows the new coin balance everywhere.
+  socket.on('shop:buy', (data = {}, cb) => {
+    if (typeof cb !== 'function') return;
+    const lobby = lobbyManager.getBySocket(socket);
+    const p = lobby && lobby.players.get(socket.id);
+    if (!p) return cb({ ok: false, error: 'Join a lobby before shopping.' });
+    const itemId = typeof data?.itemId === 'string' ? data.itemId : null;
+    // The wallet shape the shop logic works on: the live seat IS the wallet
+    // while seated (removePlayer banks it into the store on every exit).
+    const wallet = { coins: p.coins, score: p.score, owned: p.owned, equipped: p.equipped };
+    const res = buyItem(wallet, itemId);
+    if (!res.ok) return cb(res);
+    p.coins = wallet.coins;
+    p.owned = wallet.owned;
+    p.equipped = wallet.equipped;
+    saveWallet(p); // persist now - a crash must never eat a purchase
+    io.to(lobby.id).emit('lobby:state', lobby.serialize());
+    cb({ ok: true, item: res.item, coins: p.coins, owned: p.owned, equipped: { ...p.equipped } });
+  });
+
+  // Equip / unequip: ownership-checked, slot rules enforced (a dress clears
+  // shirt+pants, shirt or pants clear the dress), broadcast so everyone
+  // sees the outfit change.
+  socket.on('shop:equip', (data = {}, cb) => {
+    if (typeof cb !== 'function') return;
+    const lobby = lobbyManager.getBySocket(socket);
+    const p = lobby && lobby.players.get(socket.id);
+    if (!p) return cb({ ok: false, error: 'Join a lobby before dressing up.' });
+    const itemId = typeof data?.itemId === 'string' ? data.itemId : null;
+    const wallet = { coins: p.coins, score: p.score, owned: p.owned, equipped: p.equipped };
+    const res = equipItem(wallet, itemId);
+    if (!res.ok) return cb(res);
+    p.equipped = wallet.equipped;
+    saveWallet(p);
+    io.to(lobby.id).emit('lobby:state', lobby.serialize());
+    cb({ ok: true, coins: p.coins, owned: p.owned, equipped: { ...p.equipped } });
+  });
+
+  socket.on('shop:unequip', (data = {}, cb) => {
+    if (typeof cb !== 'function') return;
+    const lobby = lobbyManager.getBySocket(socket);
+    const p = lobby && lobby.players.get(socket.id);
+    if (!p) return cb({ ok: false, error: 'Join a lobby before dressing up.' });
+    const slot = typeof data?.slot === 'string' && SLOTS.includes(data.slot) ? data.slot : null;
+    if (!slot) return cb({ ok: false, error: 'Unknown slot.' });
+    const wallet = { coins: p.coins, score: p.score, owned: p.owned, equipped: p.equipped };
+    const res = unequipSlot(wallet, slot);
+    if (!res.ok) return cb(res);
+    p.equipped = wallet.equipped;
+    saveWallet(p);
+    io.to(lobby.id).emit('lobby:state', lobby.serialize());
+    cb({ ok: true, coins: p.coins, owned: p.owned, equipped: { ...p.equipped } });
   });
 
   socket.on('lobby:leave', () => depart(socket));

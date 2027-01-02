@@ -85,6 +85,7 @@ scoreboard. Full details, physics equations and tuning guide:
 ## Lobby System
 
 - The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the all-time per-game highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts). Wallets and records are **persistent**: they survive closing the tab, rejoining later and even a full server restart (see [Persistence](#persistence) below)
+- Below the coin rows sits the **Customise** button — it opens the shop pop-up (see [Shop & Customisation](#shop--customisation))
 - When creating a lobby you choose **Public** (appears in the lobby browser) or **Private** (invite code only)
 - Every lobby gets a 6-character invite code (e.g. `7H9ZHA`) that anyone in it can copy and share
 - If the host leaves, ownership passes to the next player automatically; the host can also remove troublemakers
@@ -104,6 +105,23 @@ store ([server/persist.js](server/persist.js)):
 - Session points reset naturally when a new party session starts (the wheel or a race) — that's the match score, not your wallet
 - `data/` is gitignored; delete `data/state.json` anytime to wipe the board. Set `MGM_DATA_FILE=/path/to/state.json` to relocate the store (tests do exactly that to stay isolated)
 - Pre-upgrade saves keyed by nickname are adopted by the first browser that joins with the matching name; clients with no guest ID (old clients, test bots) keep the legacy nickname behavior
+- **Shop purchases and worn outfits are part of the wallet**: `owned` (items bought) and `equipped` (worn per slot) ride along with coins on every save, rejoin and restart
+
+## Shop & Customisation
+
+Spend coins on cosmetics: the **Customise** button sits directly under the
+coins/scores rows in the lobby and opens a pop-up with tabs per category
+(**Hats / Wigs / Shirts / Pants / Dresses**), a **live 3D try-on** of your own
+character with the selected item, and **Buy** / **Wear** / **Remove** per item.
+Prices are multiples of 10 against the round payouts (15/10/6/4/3/2/1/1).
+
+- **Slots stack**: hat + wig + shirt + pants are worn together. One exception: a **dress is a full outfit** — equipping it removes shirt + pants (hair/wig and hat stay), and putting a shirt or pants back on removes the dress. The rules are enforced **server-side** (`server/shop.js`)
+- **You wear it everywhere**: equipped items are rendered on your character in the hub and in every mini-game (the one exception is Grand Prix, where you drive a car)
+- **Try before you buy**: click any item to see it on your character in the preview pane; owned items switch between Wear/Remove
+- **Everything is catalog data** — `client/assets/shop/catalog.json` (one entry per item: id, name, category, price, model file). To add items later: drop a GLB into `client/assets/shop/` and append an entry; to edit prices/names, edit the entry. Ownership is keyed by the item `id`, so renaming never breaks a purchase; removing an item just leaves it unworn
+- **Item models self-provision**: the 56 GLBs are not in git — `npm start` runs `scripts/fetch-shop-assets.mjs` first, which downloads any missing model from the public asset bundle (`https://mgm-shop-assets-wlt5.zai-ai.site`, override with `MGM_ASSETS_URL`). It is idempotent and never blocks the server; re-run it any time to fill gaps
+- **Wearing is anchor-based, hand-tunable**: every category has one entry in the catalog's `mount` table — the anchor bone, `from: bottom|top` (hats/wigs sit bottom-up on the skull; shirts/pants/dresses hang top-down from shoulders/waist), `up` (anchor height above the bone), `fwd` (forward nudge) and `w` (worn world width — items scale UNIFORMLY by it so every garment clears the body sideways, heights follow its natural proportions). A single item can override any field via `fit: {bone, from, up, fwd, w}`. Nudge `up`/`fwd`/`w` if a specific hat sits low or a dress clips
+- Models are compressed GLBs (meshopt + WebP textures) and load lazily — the lobby only downloads items that are actually worn or previewed. The loader also normalises every model to its real bounding box and rescues broken Sketchfab materials (alpha-0 / textureless), so hand-fetched models keep working
 
 ## Project Structure
 
@@ -111,6 +129,8 @@ store ([server/persist.js](server/persist.js)):
 server/
   index.js              Express + Socket.IO entry (event wiring)
   lobby.js              Players / lobbies / invite codes
+  shop.js               Shop catalog, prices and slot rules (server-authoritative)
+  persist.js            Wallet/score/records store (single JSON file)
   physics.js            Server-authoritative movement, collisions, bounds
   rounds.js             Per-lobby round state machine (hub → wheel → countdown → game → results → awards)
   lottery.js            Spin-wheel draw queue (two spins per person with ≤ 4 players)
@@ -128,8 +148,12 @@ client/
     scene.js            Three.js scene: local prediction + soft sync, environments, aiming and actions
     hud.js room.js wheel.js sfx.js shared.js
     games/              Visual modules mirroring the server-side games
+    character/          Character loader / controller / animations
+    shop/               Shop UI, item loading, worn-item rendering
+  assets/shop/          catalog.json + the item GLBs (auto-downloaded on npm start)
 test/
   simulate.js           Headless end-to-end simulation of all 6 games (logic test)
+  shop.js               Shop rules + persistence suite
   smoke.js              Integration smoke test: real server + two bot clients
 scripts/check.js        Repo-wide syntax check
 ```
@@ -147,7 +171,8 @@ scripts/check.js        Repo-wide syntax check
 | C→S | `race:start` / `race:car` `{x,y,z,yaw,vx,vz,…}` | Grand Prix: host launches the race / car-state heartbeat (server validates laps itself) |
 | S→C | `race:lap` / `race:cp` / `race:finish` / `race:dnf` / `race:bump` | Grand Prix race events (retirements, car-to-car impulses) |
 | C→S | `chat:send` `{text}` | Lobby chat |
-| S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state (lobby:state also carries the `records` for the coins/scores board) |
+| C→S | `shop:list` / `shop:buy` `{itemId}` / `shop:equip` `{itemId}` / `shop:unequip` `{slot}` | Shop: read catalog / purchase / wear / take off (all validated server-side, results via ack; every change broadcasts a fresh `lobby:state`) |
+| S→C | `registry` / `lobby:state` / `player:kicked` | Registry and lobby state (lobby:state also carries the `records` for the coins/scores board and every player's `equipped` outfit) |
 | S→C | `lottery:turn` / `lottery:result` / `lottery:complete` | Wheel flow |
 | S→C | `game:state` `{game, meta, ...}` | Round start (includes one-shot static data `meta`) |
 | S→C | `game:countdown` `{t}` / `game:begin` `{endsAt}` | 3-2-1 countdown / go |

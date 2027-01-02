@@ -6,6 +6,7 @@ import * as room from './room.js';
 import { GameScene } from './scene.js';
 import { Sfx } from './sfx.js';
 import { escapeHtml } from './shared.js';
+import { ShopUI } from './shop/ShopUI.js';
 import { raceBegin, raceEvent, raceResults, raceDebugToggle } from './games/grand-prix.js';
 
 const app = {
@@ -15,6 +16,10 @@ const app = {
   env: 'hub',        // hub | <gameId>
   specAnnounced: false,
 };
+
+// Shop / customisation UI (button under the coins board + pop-up). Fed by
+// lobby:state below; all purchases/equips go through the server handlers.
+const shopUI = new ShopUI({ onToast: hud.showToast, getLobby: () => app.lobby });
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -159,6 +164,11 @@ function enterRoom(lobby) {
   app.lobby = lobby;
   app.env = 'hub';
   app.specAnnounced = false;
+  // The create/join ACKs carry the full lobby payload but the server only
+  // broadcasts lobby:state to the room on joins (never on create), so feed
+  // the shop here too: the Customise button must be visible from the very
+  // first moment of hosting, not just after the next lobby:state broadcast.
+  shopUI.onLobbyState(lobby);
   if (!app.scene) {
     app.scene = new GameScene({
       canvas: $('#game-canvas'),
@@ -172,6 +182,12 @@ function enterRoom(lobby) {
   if (me) app.scene.setLocalPlayer(socket.id, me);
   app.scene.setEnvironment('hub');
   app.scene.inputFrozen = false;
+  // Same reason as the shop feed above: without a lobby:state broadcast
+  // (create path), previously-bought outfits would stay invisible on entry.
+  // Apply the equipped rows from the ACK payload so the outfit is on from
+  // the first frame; later broadcasts refresh it as usual.
+  app.scene.appLobby = lobby;
+  app.scene.applyEquipped(lobby.players || []);
   hud.hideHud();
   showRoomPanels(true);
 }
@@ -250,6 +266,8 @@ function leaveToMenu(msg) {
   hud.hideHud();
   wheel.hidePlaylist();
   wheel.hideLottery();
+  shopUI.close();
+  document.getElementById('btn-customise').classList.add('hidden');
   app.lobby = null;
   app.env = 'hub';
   showRoomPanels(false);
@@ -299,8 +317,10 @@ socket.on('lobby:state', (state) => {
   }
   app.lobby = state;
   room.updateRoom(state, socket.id);
+  shopUI.onLobbyState(state);
   if (app.scene) {
     app.scene.appLobby = state;
+    app.scene.applyEquipped(state.players);
     app.scene.raceEmit = app.scene.raceEmit || ((payload) => socket.emit('race:car', payload));
   }
 

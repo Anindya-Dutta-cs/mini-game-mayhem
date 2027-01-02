@@ -9,6 +9,7 @@ import { spawnPushFx } from './games/sumo-arena.js';
 import { spawnBoomFx } from './games/bomb-tag.js';
 import { loadCharacter } from './character/CharacterLoader.js';
 import { CharacterController } from './character/CharacterController.js';
+import { WornItems } from './shop/WornItems.js';
 import { buildCar, disposeCar } from './racing/FormulaCar.js';
 import { Sfx } from './sfx.js';
 
@@ -307,11 +308,29 @@ export class GameScene {
       np.group.position.copy(keep.target);
     }
     this.hardSnap = true;
+    // Mode flip disposed the WornItems with the characters; rebuilds happen
+    // when leaving a race (avatars come back) — dress everyone again.
+    if (this.appLobby && this.playerMode === 'avatar') this.applyEquipped(this.appLobby.players || []);
+  }
+
+  // Shop outfits from a lobby:state: { id, equipped } rows. Applied to
+  // every matching player (new seats get items as soon as their models
+  // load — WornItems re-attaches on the character upgrade).
+  applyEquipped(playerRows) {
+    if (!Array.isArray(playerRows)) return;
+    for (const row of playerRows) {
+      const p = this.players.get(row.id);
+      if (p && p.worn) p.worn.setEquipped(row.equipped || null);
+    }
   }
 
   // Shared teardown of one player entry (character or car).
   _disposePlayer(p) {
     this.scene.remove(p.group);
+    if (p.worn) {
+      p.worn.dispose();
+      p.worn = null;
+    }
     if (p.char) {
       p.char.dispose();
       p.char = null;
@@ -431,10 +450,16 @@ export class GameScene {
       group.add(marker);
     }
     this.scene.add(group);
+    // Shop outfits: hats/wigs/shirts/pants/dresses worn by this player.
+    // Follows the character bones every frame (lobby + all mini-games; the
+    // racing mode replaces players with cars, so outfits pause there).
+    const worn = this.playerMode === 'avatar' ? new WornItems(group) : null;
+    if (worn && char) worn.attachCharacter(char.root);
     const p = {
       group,
       body,
       char,
+      worn,
       tag,
       target: new THREE.Vector3(0, 0, 0),
       tYaw: 0,
@@ -464,6 +489,7 @@ export class GameScene {
       if (p.char) continue;
       p.char = new CharacterController(this.characterAssets, { tint: p.baseColor });
       p.group.add(p.char.root);
+      if (p.worn) p.worn.attachCharacter(p.char.root);
       if (p.body) {
         p.group.remove(p.body);
         p.body.geometry.dispose();
@@ -721,6 +747,12 @@ export class GameScene {
       const ok = p.char.setAnimState(state);
       if (state === 'push' && !ok) this._warnPushClipOnce();
       p.char.update(dt);
+    }
+
+    // Worn shop items follow their anchor bones every frame (mixer above
+    // has already stepped the skeleton this frame).
+    for (const p of this.players.values()) {
+      if (p.worn) p.worn.update();
     }
 
     if (me && !this.customCamera) {

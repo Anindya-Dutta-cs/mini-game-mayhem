@@ -1,0 +1,879 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "asian_conical_hat",
+      "name": "Asian Conical Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/asian_conical_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 12.454,
+        "h": 8.807,
+        "d": 12.454
+      }
+    },
+    {
+      "id": "astral_hoodie_and_pants",
+      "name": "Astral Hoodie And Pants",
+      "category": "pants",
+      "price": 30,
+      "file": "assets/shop/astral_hoodie_and_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 170.831,
+        "h": 252.249,
+        "d": 63.756
+      }
+    },
+    {
+      "id": "black_mini_dress",
+      "name": "Black Mini Dress",
+      "category": "dress",
+      "price": 50,
+      "file": "assets/shop/black_mini_dress.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 13.317,
+        "h": 28.789,
+        "d": 11.215
+      }
+    },
+    {
+      "id": "blue_dress",
+      "name": "Blue Dress",
+      "category": "dress",
+      "price": 50,
+      "file": "assets/shop/blue_dress.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 1015.535,
+        "h": 1476.441,
+        "d": 228.358
+      }
+    },
+    {
+      "id": "blue_jeans_pants",
+      "name": "Blue Jeans Pants",
+      "category": "pants",
+      "price": 30,
+      "file": "assets/shop/blue_jeans_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 747.841,
+        "h": 1808.583,
+        "d": 411.977
+      }
+    },
+    {
+      "id": "burgundy_curly_ponytail_wig__free_3d_model",
+      "name": "Burgundy Curly Ponytail Wig",
+      "category": "wig",
+      "price": 40,
+      "file": "assets/shop/burgundy_curly_ponytail_wig__free_3d_model.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 0.446,
+        "h": 1.899,
+        "d": 0.762
+      }
+    },
+    {
+      "id": "calico_hoodie_and_pants",
+      "name": "Calico Hoodie And Pants",
+      "category": "pants",
+      "price": 30,
+      "file": "assets/shop/calico_hoodie_and_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 9.746,
+        "h": 15.788,
+        "d": 3.645
+      }
+    },
+    {
+      "id": "cargo_pants",
+      "name": "Cargo Pants",
+      "category": "pants",
+      "price": 30,
+      "file": "assets/shop/cargo_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.488,
+        "h": 0.965,
+        "d": 0.307
+      }
+    },
+    {
+      "id": "christmas_hat",
+      "name": "Christmas Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/christmas_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 1.324,
+        "h": 2,
+        "d": 1.78
+      }
+    },
+    {
+      "id": "clothes_pants",
+      "name": "Clothes Pants",
+      "category": "pants",
+      "price": 20,
+      "file": "assets/shop/clothes_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 52.749,
+        "h": 105.955,
+        "d": 32.223
+      }
+    },
+    {
+      "id": "clown_hat",
+      "name": "Clown Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/clown_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 14,
+        "h": 3.871,
+        "d": 14.513
+      }
+    },
+    {
+      "id": "cowboy_hat",
+      "name": "Cowboy Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/cowboy_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 4.558,
+        "h": 1.768,
+        "d": 5.79
+      }
+    },
+    {
+      "id": "dickies_long_sleeve_shirt",
+      "name": "DICKIES Long Sleeve Shirt",
+      "category": "shirt",
+      "price": 20,
+      "file": "assets/shop/dickies_long_sleeve_shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 1.998,
+        "h": 1.049,
+        "d": 0.487
+      }
+    },
+    {
+      "id": "dreadlock_hair_wig",
+      "name": "Dreadlock Hair Wig",
+      "category": "wig",
+      "price": 40,
+      "file": "assets/shop/dreadlock_hair_wig.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 1.422,
+        "h": 1.886,
+        "d": 1.068
+      }
+    },
+    {
+      "id": "dress",
+      "name": "Dress",
+      "category": "dress",
+      "price": 40,
+      "file": "assets/shop/dress.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.609,
+        "h": 1.364,
+        "d": 0.322
+      }
+    },
+    {
+      "id": "dress_1",
+      "name": "Dress 1",
+      "category": "dress",
+      "price": 40,
+      "file": "assets/shop/dress_1.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.532,
+        "h": 1.258,
+        "d": 0.343
+      }
+    },
+    {
+      "id": "fedora",
+      "name": "Fedora",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/fedora.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 2.304,
+        "h": 1.182,
+        "d": 2.841
+      }
+    },
+    {
+      "id": "futuristic_samurai_hat",
+      "name": "Futuristic Samurai Hat",
+      "category": "hat",
+      "price": 50,
+      "file": "assets/shop/futuristic_samurai_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 2.67,
+        "h": 0.946,
+        "d": 2.693
+      }
+    },
+    {
+      "id": "gold_dress",
+      "name": "Gold Dress",
+      "category": "dress",
+      "price": 100,
+      "file": "assets/shop/gold_dress.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.366,
+        "h": 0.971,
+        "d": 0.388
+      }
+    },
+    {
+      "id": "hat_adidas",
+      "name": "Hat Adidas",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/hat_adidas.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 0.193,
+        "h": 0.222,
+        "d": 0.22
+      }
+    },
+    {
+      "id": "leather_coat_pants_high_poly",
+      "name": "Leather Coat Pants",
+      "category": "pants",
+      "price": 70,
+      "file": "assets/shop/leather_coat_pants_high_poly.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.959,
+        "h": 1.897,
+        "d": 0.582
+      }
+    },
+    {
+      "id": "light_brown_hair_wig",
+      "name": "Light Brown Hair Wig",
+      "category": "wig",
+      "price": 30,
+      "file": "assets/shop/light_brown_hair_wig.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 1.534,
+        "h": 1.896,
+        "d": 1.511
+      }
+    },
+    {
+      "id": "luffys_straw_hat",
+      "name": "Luffys Straw Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/luffys_straw_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 17.262,
+        "h": 4.664,
+        "d": 17.262
+      }
+    },
+    {
+      "id": "mafia_hat",
+      "name": "Mafia Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/mafia_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 2.819,
+        "h": 1.514,
+        "d": 3.486
+      }
+    },
+    {
+      "id": "marilyn_monroe_hair",
+      "name": "Marilyn Monroe Hair",
+      "category": "wig",
+      "price": 40,
+      "file": "assets/shop/marilyn_monroe_hair.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 39.571,
+        "h": 48.789,
+        "d": 46.879
+      }
+    },
+    {
+      "id": "medieval_dress",
+      "name": "Medieval Dress",
+      "category": "dress",
+      "price": 60,
+      "file": "assets/shop/medieval_dress.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 1.21,
+        "h": 1.907,
+        "d": 0.96
+      }
+    },
+    {
+      "id": "men_shirt_-26mb",
+      "name": "Men Shirt",
+      "category": "shirt",
+      "price": 10,
+      "file": "assets/shop/men_shirt_-26mb.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 0.57,
+        "h": 0.942,
+        "d": 0.23
+      }
+    },
+    {
+      "id": "mens_caro_flannel_shirt",
+      "name": "Mens Caro Flannel Shirt",
+      "category": "shirt",
+      "price": 20,
+      "file": "assets/shop/mens_caro_flannel_shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 0.958,
+        "h": 1.281,
+        "d": 0.739
+      }
+    },
+    {
+      "id": "mens_casual_shirt",
+      "name": "Mens Casual Shirt",
+      "category": "shirt",
+      "price": 20,
+      "file": "assets/shop/mens_casual_shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 287.099,
+        "h": 293.476,
+        "d": 127.659
+      }
+    },
+    {
+      "id": "my_sweet_piano_pants_with_bones",
+      "name": "My Sweet Piano Pants",
+      "category": "pants",
+      "price": 20,
+      "file": "assets/shop/my_sweet_piano_pants_with_bones.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.02,
+        "h": 0.02,
+        "d": 0.006
+      }
+    },
+    {
+      "id": "nycfashion_t-_shirt_dress",
+      "name": "NYC Fashion T-Shirt Dress",
+      "category": "dress",
+      "price": 50,
+      "file": "assets/shop/nycfashion_t-_shirt_dress.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 266.921,
+        "h": 353.596,
+        "d": 138.915
+      }
+    },
+    {
+      "id": "pants",
+      "name": "Pants",
+      "category": "pants",
+      "price": 20,
+      "file": "assets/shop/pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.415,
+        "h": 1.001,
+        "d": 0.267
+      }
+    },
+    {
+      "id": "party_dress",
+      "name": "Party Dress",
+      "category": "dress",
+      "price": 50,
+      "file": "assets/shop/party_dress.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 58.474,
+        "h": 81.443,
+        "d": 42.348
+      }
+    },
+    {
+      "id": "pink_coquette_space_buns_wig__free_3d_model",
+      "name": "Pink Coquette Space Buns Wig",
+      "category": "wig",
+      "price": 40,
+      "file": "assets/shop/pink_coquette_space_buns_wig__free_3d_model.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 1.738,
+        "h": 1.902,
+        "d": 0.981
+      }
+    },
+    {
+      "id": "police_hat",
+      "name": "Police Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/police_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 1.851,
+        "h": 1.056,
+        "d": 1.918
+      }
+    },
+    {
+      "id": "propeller_hat",
+      "name": "Propeller Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/propeller_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 2.683,
+        "h": 1.608,
+        "d": 3.317
+      }
+    },
+    {
+      "id": "punisher_vest_and_shirt",
+      "name": "Punisher Vest And Shirt",
+      "category": "shirt",
+      "price": 50,
+      "file": "assets/shop/punisher_vest_and_shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 2,
+        "h": 1.055,
+        "d": 0.549
+      }
+    },
+    {
+      "id": "rave_pants__phat_pants",
+      "name": "Rave Pants (Phat Pants)",
+      "category": "pants",
+      "price": 30,
+      "file": "assets/shop/rave_pants__phat_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.786,
+        "h": 1.246,
+        "d": 0.424
+      }
+    },
+    {
+      "id": "realistic_dress_shirt",
+      "name": "Realistic Dress Shirt",
+      "category": "shirt",
+      "price": 20,
+      "file": "assets/shop/realistic_dress_shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 114.69,
+        "h": 77.733,
+        "d": 31.205
+      }
+    },
+    {
+      "id": "roadies_hoodie_and_pants",
+      "name": "Roadies Hoodie And Pants",
+      "category": "pants",
+      "price": 30,
+      "file": "assets/shop/roadies_hoodie_and_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 28.054,
+        "h": 41.794,
+        "d": 10.49
+      }
+    },
+    {
+      "id": "roblox_doge_hat",
+      "name": "Roblox Doge Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/roblox_doge_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 1.767,
+        "h": 1.644,
+        "d": 1.956
+      }
+    },
+    {
+      "id": "shirt",
+      "name": "Shirt",
+      "category": "shirt",
+      "price": 10,
+      "file": "assets/shop/shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 0.718,
+        "h": 0.734,
+        "d": 0.305
+      }
+    },
+    {
+      "id": "shirt_for_ray_ii",
+      "name": "Shirt For Ray II",
+      "category": "shirt",
+      "price": 20,
+      "file": "assets/shop/shirt_for_ray_ii.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 10572.747,
+        "h": 5133.269,
+        "d": 3568.831
+      }
+    },
+    {
+      "id": "standard_t-shirt",
+      "name": "Standard T-Shirt",
+      "category": "shirt",
+      "price": 10,
+      "file": "assets/shop/standard_t-shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 666.995,
+        "h": 697.565,
+        "d": 253.952
+      }
+    },
+    {
+      "id": "steampunk_hat",
+      "name": "Steampunk Hat",
+      "category": "hat",
+      "price": 50,
+      "file": "assets/shop/steampunk_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 105.827,
+        "h": 66.175,
+        "d": 123.496
+      }
+    },
+    {
+      "id": "stitch_ears_hat",
+      "name": "Stitch Ears Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/stitch_ears_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 10.614,
+        "h": 8.779,
+        "d": 8.289
+      }
+    },
+    {
+      "id": "straw_hat",
+      "name": "Straw Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/straw_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 0.511,
+        "h": 0.188,
+        "d": 0.503
+      }
+    },
+    {
+      "id": "t-shirt",
+      "name": "T-Shirt",
+      "category": "shirt",
+      "price": 10,
+      "file": "assets/shop/t-shirt.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 71.862,
+        "h": 75.6,
+        "d": 29.322
+      }
+    },
+    {
+      "id": "t-shirt_polo_lengan_pendek",
+      "name": "Polo Shirt (Short Sleeve)",
+      "category": "shirt",
+      "price": 10,
+      "file": "assets/shop/t-shirt_polo_lengan_pendek.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 705.418,
+        "h": 688.795,
+        "d": 295.683
+      }
+    },
+    {
+      "id": "t_shirt_hoodie_3d_model",
+      "name": "T-Shirt Hoodie",
+      "category": "shirt",
+      "price": 20,
+      "file": "assets/shop/t_shirt_hoodie_3d_model.glb",
+      "fit": {
+        "bone": "mixamorig:Spine1_03"
+      },
+      "size": {
+        "w": 7.209,
+        "h": 4.745,
+        "d": 2.587
+      }
+    },
+    {
+      "id": "the_pants",
+      "name": "The Pants",
+      "category": "pants",
+      "price": 20,
+      "file": "assets/shop/the_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.357,
+        "h": 0.981,
+        "d": 0.267
+      }
+    },
+    {
+      "id": "top_hat",
+      "name": "Top Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/top_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 1.605,
+        "h": 1.079,
+        "d": 2
+      }
+    },
+    {
+      "id": "victorian_abigail_hat",
+      "name": "Victorian Abigail Hat",
+      "category": "hat",
+      "price": 50,
+      "file": "assets/shop/victorian_abigail_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 17.612,
+        "h": 24.635,
+        "d": 27.239
+      }
+    },
+    {
+      "id": "winter_hat",
+      "name": "Winter Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/winter_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 2.047,
+        "h": 1.802,
+        "d": 2.11
+      }
+    },
+    {
+      "id": "witch_hat",
+      "name": "Witch Hat",
+      "category": "hat",
+      "price": 20,
+      "file": "assets/shop/witch_hat.glb",
+      "fit": {
+        "bone": "mixamorig:Head_06"
+      },
+      "size": {
+        "w": 4.846,
+        "h": 4.074,
+        "d": 6.792
+      }
+    },
+    {
+      "id": "y2k_alternative_cargo_pants",
+      "name": "Y2K Alternative Cargo Pants",
+      "category": "pants",
+      "price": 30,
+      "file": "assets/shop/y2k_alternative_cargo_pants.glb",
+      "fit": {
+        "bone": "mixamorig:Hips_01"
+      },
+      "size": {
+        "w": 0.404,
+        "h": 0.95,
+        "d": 0.228
+      }
+    }
+  ],
+  "mount": {
+    "hat": {
+      "bone": "mixamorig:Head_06",
+      "from": "bottom",
+      "up": 0.4,
+      "fwd": 0.06,
+      "w": 0.74
+    },
+    "wig": {
+      "bone": "mixamorig:Head_06",
+      "from": "bottom",
+      "up": 0.1,
+      "fwd": 0.1,
+      "w": 0.62
+    },
+    "shirt": {
+      "bone": "mixamorig:Spine1_03",
+      "from": "top",
+      "up": 0.45,
+      "w": 1.15
+    },
+    "pants": {
+      "bone": "mixamorig:Hips_01",
+      "from": "top",
+      "up": 0.05,
+      "w": 0.8
+    },
+    "dress": {
+      "bone": "mixamorig:Hips_01",
+      "from": "top",
+      "up": 0.77,
+      "w": 0.95
+    }
+  }
+}

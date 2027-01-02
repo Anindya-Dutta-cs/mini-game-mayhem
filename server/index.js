@@ -1,9 +1,13 @@
 // Express + Socket.IO bootstrap.
 // Serves the static client and wires every real-time event.
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { createServer } from 'node:http';
+import { createServer as createHttpServer } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { createServer as createNetServer } from 'node:net';
 import { Server } from 'socket.io';
 
 import { LobbyManager, sanitizeName, sanitizeLobbyName, sanitizeDeviceId } from './lobby.js';
@@ -14,6 +18,23 @@ import { flush as flushStore } from './persist.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT, 10) || 3000;
 
+// Dev HTTPS support: a self-signed localhost certificate is committed under
+// server/dev-certs/ so the SAME port can speak both http:// and https://.
+// Browsers that auto-upgrade "localhost" to https:// (Chrome HTTPS-First mode,
+// HSTS bookmarks) then still reach the game. Development only - never ship
+// this certificate anywhere public-facing.
+function loadDevCert() {
+  try {
+    return {
+      key: fs.readFileSync(path.join(__dirname, 'dev-certs', 'localhost.key')),
+      cert: fs.readFileSync(path.join(__dirname, 'dev-certs', 'localhost.crt')),
+    };
+  } catch {
+    return null; // files missing -> HTTP-only mode, the game still runs
+  }
+}
+const devCert = loadDevCert();
+
 // Brief-disconnect tolerance: a client that drops (Wi-Fi blip, tab sleep)
 // gets a grace window to restore its session via Socket.IO connection
 // state recovery - same socket id, same seat, replayed missed packets.
@@ -22,7 +43,10 @@ const RECONNECT_WINDOW_MS = parseInt(process.env.MGM_RECONNECT_MS, 10) || 20000;
 const DROP_GRACE_MS = RECONNECT_WINDOW_MS + 2000; // slightly outlive the recovery window
 
 const app = express();
-const httpServer = createServer(app);
+const httpServer = createHttpServer(app);
+const httpsServer = devCert
+  ? createHttpsServer({ key: devCert.key, cert: devCert.cert }, app)
+  : null;
 
 // NOTE: wide-open CORS keeps Codespaces previews and local dev simple.
 // Lock `origin` down before running anything public-facing.
@@ -35,6 +59,7 @@ const io = new Server(httpServer, {
     skipMiddlewares: true,
   },
 });
+if (httpsServer) io.attach(httpsServer); // https:// pages and wss:// sockets on the same port
 
 app.use(express.static(path.join(__dirname, '..', 'client')));
 
@@ -254,8 +279,47 @@ io.on('connection', (socket) => {
   });
 });
 
-httpServer.listen(PORT, () => {
-  console.log(`[mini-game-mayhem] listening on http://localhost:${PORT}`);
+// One TCP listener, two protocols: peek at the first byte of every incoming
+// connection - a TLS record starts with 0x16 (handshake), a plain HTTP request
+// starts with an ASCII verb - and hand the socket to the matching server.
+// This is what makes http://localhost:PORT and https://localhost:PORT both
+// work on the single port `npm start` opens.
+const dispatcher = createNetServer((rawSocket) => {
+  rawSocket.once('data', (chunk) => {
+    if (chunk[0] === 0x16 && httpsServer) {
+      // TLS: hand the socket over FIRST, then restore the peeked bytes.
+      // TLSSocket adopts the underlying handle during the emit; unshift-
+      // then-emit deadlocks the handshake because the buffered ClientHello
+      // gets orphaned inside the parent stream.
+      httpsServer.emit('connection', rawSocket);
+      rawSocket.unshift(chunk);
+    } else {
+      rawSocket.unshift(chunk); // put the peeked bytes back for the parser
+      httpServer.emit('connection', rawSocket);
+    }
+  });
+  // A raw socket with no error listener would crash the process on probes
+  // and resets; the real servers install their own handlers after routing.
+  rawSocket.on('error', () => rawSocket.destroy());
+});
+dispatcher.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`[mini-game-mayhem] port ${PORT} is already in use (another copy of the server?).`);
+    console.error('[mini-game-mayhem] stop the old one, or start with: PORT=3001 npm start');
+    process.exit(1);
+  }
+  throw err;
+});
+dispatcher.listen(PORT, () => {
+  const certNote = devCert
+    ? ' - self-signed dev cert, click through the one-time browser warning'
+    : ' - dev-certs missing, HTTP only';
+  console.log(`[mini-game-mayhem] open http://localhost:${PORT}`);
+  console.log(`[mini-game-mayhem] ...or https://localhost:${PORT}${certNote}`);
+  const lan = Object.values(os.networkInterfaces())
+    .flat()
+    .find((n) => n && n.family === 'IPv4' && !n.internal);
+  if (lan) console.log(`[mini-game-mayhem] other devices on your network: http://${lan.address}:${PORT}`);
 });
 
 // Clean process shutdown: stop every tick loop and round timer, drop all
@@ -267,7 +331,9 @@ function shutdown(signal) {
   flushStore(); // belt and braces: wallets/records are saved on every change
   roundManager.shutdown(); // stops all 20 Hz ticks and round timers
   io.close(); // closes the Socket.IO server and every client socket
+  dispatcher.close(); // stop accepting new connections
   httpServer.close(() => process.exit(0));
+  if (httpsServer) httpsServer.close();
   // Safety net so teardown can never hang (unref'd: it never keeps the
   // process alive on its own).
   setTimeout(() => process.exit(0), 2000).unref();

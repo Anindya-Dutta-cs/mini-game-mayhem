@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sanitizeEquipped, sanitizeOwned } from './shop.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -42,10 +43,12 @@ if (!process.env.MGM_DATA_FILE && isTestEntry) {
 }
 export const DATA_FILE = process.env.MGM_DATA_FILE || DEFAULT_FILE;
 
-// Wallets: account key -> { coins, score } ('d:<deviceId>' for browsers,
-// else the legacy normalized nickname). While a player is in a lobby
-// this mirrors their live wallet; on removal it is the snapshot they
-// come back to.
+// Wallets: account key -> { coins, score, owned, equipped } ('d:<deviceId>'
+// for browsers, else the legacy normalized nickname). While a player is
+// in a lobby this mirrors their live wallet; on removal it is the snapshot
+// they come back to. `owned` is the list of purchased shop items,
+// `equipped` the worn-per-slot map — both travel with the wallet so
+// purchases and outfits survive relogs and restarts like coins do.
 const wallets = new Map();
 // All-time highscores: gameId -> record (the exact shape the lobby board
 // ships through lobby:state, plus `value`/`better` for comparisons).
@@ -58,7 +61,15 @@ function load() {
   try {
     const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
     for (const [k, v] of Object.entries(raw.wallets || {})) {
-      if (k && v && typeof v === 'object') wallets.set(k, { coins: int(v.coins), score: int(v.score) });
+      if (k && v && typeof v === 'object') {
+        wallets.set(k, {
+          coins: int(v.coins),
+          score: int(v.score),
+          // Shop additions (older stores simply had coins+score).
+          owned: sanitizeOwned(v.owned),
+          equipped: sanitizeEquipped(v.equipped),
+        });
+      }
     }
     for (const [k, v] of Object.entries(raw.records || {})) {
       if (k && v && typeof v === 'object') records.set(k, v);
@@ -109,10 +120,19 @@ export function peekWallet(name, deviceId) {
   return wallets.get(norm(name)) || null;
 }
 
-// Mirror a live player's coins + score into the store and flush.
+// Mirror a live player's coins + score + shop state into the store and
+// flush. Missing fields keep their stored values (nothing is wiped when
+// an old caller passes a coins-only player object).
 export function saveWallet(player) {
   if (!player || typeof player.name !== 'string' || !player.name.trim()) return;
-  wallets.set(keyFor(player), { coins: int(player.coins), score: int(player.score) });
+  const key = keyFor(player);
+  const prev = wallets.get(key) || {};
+  wallets.set(key, {
+    coins: int(player.coins),
+    score: int(player.score),
+    owned: sanitizeOwned(player.owned !== undefined ? player.owned : prev.owned),
+    equipped: sanitizeEquipped(player.equipped !== undefined ? player.equipped : prev.equipped),
+  });
   flush();
 }
 
@@ -121,7 +141,14 @@ export function saveWallet(player) {
 export function saveWallets(players) {
   for (const p of players) {
     if (p && typeof p.name === 'string' && p.name.trim()) {
-      wallets.set(keyFor(p), { coins: int(p.coins), score: int(p.score) });
+      const key = keyFor(p);
+      const prev = wallets.get(key) || {};
+      wallets.set(key, {
+        coins: int(p.coins),
+        score: int(p.score),
+        owned: sanitizeOwned(p.owned !== undefined ? p.owned : prev.owned),
+        equipped: sanitizeEquipped(p.equipped !== undefined ? p.equipped : prev.equipped),
+      });
     }
   }
   flush();

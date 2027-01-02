@@ -6,6 +6,7 @@ import * as room from './room.js';
 import { GameScene } from './scene.js';
 import { Sfx } from './sfx.js';
 import { escapeHtml } from './shared.js';
+import { ShopUI } from './shop/ShopUI.js';
 import { raceBegin, raceEvent, raceResults, raceDebugToggle } from './games/grand-prix.js';
 
 const app = {
@@ -15,6 +16,10 @@ const app = {
   env: 'hub',        // hub | <gameId>
   specAnnounced: false,
 };
+
+// Shop / customisation UI (button under the coins board + pop-up). Fed by
+// lobby:state below; all purchases/equips go through the server handlers.
+const shopUI = new ShopUI({ onToast: hud.showToast, getLobby: () => app.lobby });
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -250,6 +255,8 @@ function leaveToMenu(msg) {
   hud.hideHud();
   wheel.hidePlaylist();
   wheel.hideLottery();
+  shopUI.close();
+  document.getElementById('btn-customise').classList.add('hidden');
   app.lobby = null;
   app.env = 'hub';
   showRoomPanels(false);
@@ -299,8 +306,10 @@ socket.on('lobby:state', (state) => {
   }
   app.lobby = state;
   room.updateRoom(state, socket.id);
+  shopUI.onLobbyState(state);
   if (app.scene) {
     app.scene.appLobby = state;
+    app.scene.applyEquipped(state.players);
     app.scene.raceEmit = app.scene.raceEmit || ((payload) => socket.emit('race:car', payload));
   }
 

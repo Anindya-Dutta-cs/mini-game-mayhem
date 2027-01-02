@@ -84,7 +84,7 @@ scoreboard. Full details, physics equations and tuning guide:
 
 ## Lobby System
 
-- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the all-time per-game highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts). Wallets and records are **persistent**: they survive closing the tab, rejoining later and even a full server restart (see [Persistence](#persistence) below)
+- The top-right **Coins & Scores board** tracks every player's coin wallet and session points, plus the all-time highscores (biggest coin haul, most splats, fastest maze / race times, quickest sumo clear, win counts). Wallets and records are **persistent**: they survive closing the tab, rejoining later and even a full server restart (see [Persistence](#persistence) below)
 - Below the coin rows sits the **Customise** button — it opens the shop pop-up (see [Shop & Customisation](#shop--customisation))
 - When creating a lobby you choose **Public** (appears in the lobby browser) or **Private** (invite code only)
 - Every lobby gets a 6-character invite code (e.g. `7H9ZHA`) that anyone in it can copy and share
@@ -118,9 +118,10 @@ Prices are multiples of 10 against the round payouts (15/10/6/4/3/2/1/1).
 - **Slots stack**: hat + wig + shirt + pants are worn together. One exception: a **dress is a full outfit** — equipping it removes shirt + pants (hair/wig and hat stay), and putting a shirt or pants back on removes the dress. The rules are enforced **server-side** (`server/shop.js`)
 - **You wear it everywhere**: equipped items are rendered on your character in the hub and in every mini-game (the one exception is Grand Prix, where you drive a car)
 - **Try before you buy**: click any item to see it on your character in the preview pane; owned items switch between Wear/Remove
-- **Everything is catalog data** — `client/assets/shop/catalog.json` (one entry per item: id, name, category, price, model file, fit). To add items later: drop a GLB into `client/assets/shop/` and append an entry; to edit prices/names, edit the entry. Ownership is keyed by the item `id`, so renaming never breaks a purchase; removing an item just leaves it unworn
-- **Fit values are hand-tunable**: each entry has `fit: {bone, scale, pos, rot}` — where the model attaches on the character. The shipped values were auto-generated from the models' measurements (see `scripts/gen-catalog.mjs`); nudge `pos` if a hat sits low or a dress clips
-- Models are compressed GLBs (meshopt + WebP textures) and load lazily — the lobby only downloads items that are actually worn or previewed
+- **Everything is catalog data** — `client/assets/shop/catalog.json` (one entry per item: id, name, category, price, model file). To add items later: drop a GLB into `client/assets/shop/` and append an entry; to edit prices/names, edit the entry. Ownership is keyed by the item `id`, so renaming never breaks a purchase; removing an item just leaves it unworn
+- **Item models self-provision**: the 56 GLBs are not in git — `npm start` runs `scripts/fetch-shop-assets.mjs` first, which downloads any missing model from the public asset bundle (`https://mgm-shop-assets-wlt5.zai-ai.site`, override with `MGM_ASSETS_URL`). It is idempotent and never blocks the server; re-run it any time to fill gaps
+- **Wearing is anchor-based, hand-tunable**: every category has one entry in the catalog's `mount` table — the anchor bone, `from: bottom|top` (hats/wigs sit bottom-up on the skull; shirts/pants/dresses hang top-down from shoulders/waist), `up` (anchor height above the bone), `fwd` (forward nudge) and `w` (worn world width — items scale UNIFORMLY by it so every garment clears the body sideways, heights follow its natural proportions). A single item can override any field via `fit: {bone, from, up, fwd, w}`. Nudge `up`/`fwd`/`w` if a specific hat sits low or a dress clips
+- Models are compressed GLBs (meshopt + WebP textures) and load lazily — the lobby only downloads items that are actually worn or previewed. The loader also normalises every model to its real bounding box and rescues broken Sketchfab materials (alpha-0 / textureless), so hand-fetched models keep working
 
 ## Project Structure
 
@@ -149,7 +150,7 @@ client/
     games/              Visual modules mirroring the server-side games
     character/          Character loader / controller / animations
     shop/               Shop UI, item loading, worn-item rendering
-  assets/shop/          catalog.json + the compressed item GLBs
+  assets/shop/          catalog.json + the item GLBs (auto-downloaded on npm start)
 test/
   simulate.js           Headless end-to-end simulation of all 6 games (logic test)
   shop.js               Shop rules + persistence suite

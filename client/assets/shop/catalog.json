@@ -8,18 +8,7 @@
       "price": 20,
       "file": "assets/shop/asian_conical_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.0340629,
-        "pos": [
-          0.0022,
-          0.1886,
-          0.0122
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 12.454,
@@ -34,18 +23,7 @@
       "price": 30,
       "file": "assets/shop/astral_hoodie_and_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.00336969,
-        "pos": [
-          0.0001,
-          -0.6908,
-          0.0006
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 170.831,
@@ -60,18 +38,7 @@
       "price": 50,
       "file": "assets/shop/black_mini_dress.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.0399464,
-        "pos": [
-          0,
-          -1.8441,
-          0.0055
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 13.317,
@@ -86,18 +53,7 @@
       "price": 50,
       "file": "assets/shop/blue_dress.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.0007789,
-        "pos": [
-          0.0083,
-          -0.705,
-          0.0261
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 1015.535,
@@ -112,18 +68,7 @@
       "price": 30,
       "file": "assets/shop/blue_jeans_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.000469981,
-        "pos": [
-          0.0023,
-          -0.7917,
-          -0.0036
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 747.841,
@@ -138,18 +83,7 @@
       "price": 40,
       "file": "assets/shop/burgundy_curly_ponytail_wig__free_3d_model.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.168532,
-        "pos": [
-          -0.0005,
-          0.1822,
-          -0.0004
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 0.446,
@@ -164,18 +98,7 @@
       "price": 30,
       "file": "assets/shop/calico_hoodie_and_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.0538374,
-        "pos": [
-          0.0005,
-          -0.7584,
-          0.0137
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 9.746,
@@ -190,18 +113,7 @@
       "price": 30,
       "file": "assets/shop/cargo_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.880985,
-        "pos": [
-          0.0036,
-          -0.7833,
-          0.0301
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.488,
@@ -216,18 +128,7 @@
       "price": 20,
       "file": "assets/shop/christmas_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.15,
-        "pos": [
-          0,
-          0.1822,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 1.324,
@@ -242,18 +143,7 @@
       "price": 20,
       "file": "assets/shop/clothes_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.00802228,
-        "pos": [
-          -0.0021,
-          -0.7811,
-          0.0041
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 52.749,
@@ -268,18 +158,7 @@
       "price": 20,
       "file": "assets/shop/clown_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.0774948,
-        "pos": [
-          0.1015,
-          0.2647,
-          -0.0585
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 14,
@@ -294,18 +173,7 @@
       "price": 20,
       "file": "assets/shop/cowboy_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.169673,
-        "pos": [
-          0.0003,
-          -0.4199,
-          -0.4521
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 4.558,
@@ -320,18 +188,7 @@
       "price": 20,
       "file": "assets/shop/dickies_long_sleeve_shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.591187,
-        "pos": [
-          0,
-          0.0452,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 1.998,
@@ -346,18 +203,7 @@
       "price": 40,
       "file": "assets/shop/dreadlock_hair_wig.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.169686,
-        "pos": [
-          0,
-          0.1829,
-          -0.0004
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 1.422,
@@ -372,18 +218,7 @@
       "price": 40,
       "file": "assets/shop/dress.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.843174,
-        "pos": [
-          -0.0029,
-          -0.8343,
-          0.025
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.609,
@@ -398,18 +233,7 @@
       "price": 40,
       "file": "assets/shop/dress_1.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.91422,
-        "pos": [
-          0.0006,
-          -0.9513,
-          0.013
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.532,
@@ -424,18 +248,7 @@
       "price": 20,
       "file": "assets/shop/fedora.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.253909,
-        "pos": [
-          0.0821,
-          0.102,
-          -0.0179
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 2.304,
@@ -450,18 +263,7 @@
       "price": 50,
       "file": "assets/shop/futuristic_samurai_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.317172,
-        "pos": [
-          -0.0149,
-          0.1152,
-          0.755
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 2.67,
@@ -476,18 +278,7 @@
       "price": 100,
       "file": "assets/shop/gold_dress.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 1.18485,
-        "pos": [
-          -0.0069,
-          -1.1845,
-          -0.0701
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.366,
@@ -502,18 +293,7 @@
       "price": 20,
       "file": "assets/shop/hat_adidas.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 1.34842,
-        "pos": [
-          0.0006,
-          -2.2965,
-          -0.0007
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 0.193,
@@ -528,18 +308,7 @@
       "price": 70,
       "file": "assets/shop/leather_coat_pants_high_poly.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.448067,
-        "pos": [
-          0.0006,
-          -0.2744,
-          -0.002
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.959,
@@ -554,18 +323,7 @@
       "price": 30,
       "file": "assets/shop/light_brown_hair_wig.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.168815,
-        "pos": [
-          -0.0005,
-          0.1822,
-          -0.0002
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 1.534,
@@ -580,18 +338,7 @@
       "price": 20,
       "file": "assets/shop/luffys_straw_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.0643199,
-        "pos": [
-          0,
-          0.0789,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 17.262,
@@ -606,18 +353,7 @@
       "price": 20,
       "file": "assets/shop/mafia_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.19816,
-        "pos": [
-          0.0051,
-          -0.2226,
-          0.0407
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 2.819,
@@ -632,18 +368,7 @@
       "price": 40,
       "file": "assets/shop/marilyn_monroe_hair.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.00655879,
-        "pos": [
-          -0.001,
-          0.013,
-          -0.0235
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 39.571,
@@ -658,18 +383,7 @@
       "price": 60,
       "file": "assets/shop/medieval_dress.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.603092,
-        "pos": [
-          0.0002,
-          -0.5706,
-          0.1051
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 1.21,
@@ -684,18 +398,7 @@
       "price": 10,
       "file": "assets/shop/men_shirt_-26mb.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.658415,
-        "pos": [
-          0,
-          -0.2648,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 0.57,
@@ -710,18 +413,7 @@
       "price": 20,
       "file": "assets/shop/mens_caro_flannel_shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.48389,
-        "pos": [
-          -0.0051,
-          -0.5485,
-          0.0303
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 0.958,
@@ -736,18 +428,7 @@
       "price": 20,
       "file": "assets/shop/mens_casual_shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.00211261,
-        "pos": [
-          0.009,
-          -0.3644,
-          -0.0156
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 287.099,
@@ -762,18 +443,7 @@
       "price": 20,
       "file": "assets/shop/my_sweet_piano_pants_with_bones.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 42.5,
-        "pos": [
-          0,
-          -0.2748,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.02,
@@ -788,18 +458,7 @@
       "price": 50,
       "file": "assets/shop/nycfashion_t-_shirt_dress.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.0032523,
-        "pos": [
-          0.0001,
-          -0.0426,
-          -0.1135
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 266.921,
@@ -814,18 +473,7 @@
       "price": 20,
       "file": "assets/shop/pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.849344,
-        "pos": [
-          0.0034,
-          -0.7011,
-          0.0034
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.415,
@@ -840,18 +488,7 @@
       "price": 50,
       "file": "assets/shop/party_dress.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.0141203,
-        "pos": [
-          -0.007,
-          -1.6938,
-          0.0195
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 58.474,
@@ -866,18 +503,7 @@
       "price": 40,
       "file": "assets/shop/pink_coquette_space_buns_wig__free_3d_model.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.168266,
-        "pos": [
-          0,
-          0.1825,
-          -0.0004
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 1.738,
@@ -892,18 +518,7 @@
       "price": 20,
       "file": "assets/shop/police_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.284189,
-        "pos": [
-          0.0103,
-          0.0171,
-          0.0004
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 1.851,
@@ -918,18 +533,7 @@
       "price": 20,
       "file": "assets/shop/propeller_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.18662,
-        "pos": [
-          0.0014,
-          0.0811,
-          -0.0626
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 2.683,
@@ -944,18 +548,7 @@
       "price": 50,
       "file": "assets/shop/punisher_vest_and_shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.587778,
-        "pos": [
-          0.0001,
-          0.0452,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 2,
@@ -970,18 +563,7 @@
       "price": 30,
       "file": "assets/shop/rave_pants__phat_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.682018,
-        "pos": [
-          0.0099,
-          -0.7152,
-          0.0041
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.786,
@@ -996,18 +578,7 @@
       "price": 20,
       "file": "assets/shop/realistic_dress_shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.00797604,
-        "pos": [
-          0.0001,
-          -0.9871,
-          0.0002
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 114.69,
@@ -1022,18 +593,7 @@
       "price": 30,
       "file": "assets/shop/roadies_hoodie_and_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.0203376,
-        "pos": [
-          0.0023,
-          -0.7322,
-          -0.0012
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 28.054,
@@ -1048,18 +608,7 @@
       "price": 20,
       "file": "assets/shop/roblox_doge_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.18252,
-        "pos": [
-          0,
-          0.1822,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 1.767,
@@ -1074,18 +623,7 @@
       "price": 10,
       "file": "assets/shop/shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.845106,
-        "pos": [
-          0.0018,
-          -1.0143,
-          0.0049
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 0.718,
@@ -1100,18 +638,7 @@
       "price": 20,
       "file": "assets/shop/shirt_for_ray_ii.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.000120781,
-        "pos": [
-          0.0007,
-          -1.3307,
-          -0.0461
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 10572.747,
@@ -1126,18 +653,7 @@
       "price": 10,
       "file": "assets/shop/standard_t-shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.000888806,
-        "pos": [
-          -0.0002,
-          -1.1194,
-          -0.0009
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 666.995,
@@ -1152,18 +668,7 @@
       "price": 50,
       "file": "assets/shop/steampunk_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.00453347,
-        "pos": [
-          -0.0077,
-          0.0425,
-          0.004
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 105.827,
@@ -1178,18 +683,7 @@
       "price": 20,
       "file": "assets/shop/stitch_ears_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.034174,
-        "pos": [
-          0,
-          0.325,
-          -0.0065
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 10.614,
@@ -1204,18 +698,7 @@
       "price": 20,
       "file": "assets/shop/straw_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 1.59172,
-        "pos": [
-          0.0007,
-          0.1052,
-          0.0018
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 0.511,
@@ -1230,18 +713,7 @@
       "price": 10,
       "file": "assets/shop/t-shirt.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.00820108,
-        "pos": [
-          0.0007,
-          0.0452,
-          -0.0188
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 71.862,
@@ -1256,18 +728,7 @@
       "price": 10,
       "file": "assets/shop/t-shirt_polo_lengan_pendek.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.000900122,
-        "pos": [
-          0.0003,
-          -1.1548,
-          0.0313
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 705.418,
@@ -1282,18 +743,7 @@
       "price": 20,
       "file": "assets/shop/t_shirt_hoodie_3d_model.glb",
       "fit": {
-        "bone": "mixamorig:Spine1_03",
-        "scale": 0.13067,
-        "pos": [
-          -0.001,
-          0.0525,
-          -0.007
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Spine1_03"
       },
       "size": {
         "w": 7.209,
@@ -1308,18 +758,7 @@
       "price": 20,
       "file": "assets/shop/the_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.866229,
-        "pos": [
-          0,
-          -0.697,
-          0.033
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.357,
@@ -1334,18 +773,7 @@
       "price": 20,
       "file": "assets/shop/top_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.278032,
-        "pos": [
-          0,
-          0.1822,
-          0
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 1.605,
@@ -1360,18 +788,7 @@
       "price": 50,
       "file": "assets/shop/victorian_abigail_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.012178,
-        "pos": [
-          0.0068,
-          0.035,
-          0.0036
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 17.612,
@@ -1386,18 +803,7 @@
       "price": 20,
       "file": "assets/shop/winter_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.166516,
-        "pos": [
-          0,
-          -2.6453,
-          -0.0358
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 2.047,
@@ -1412,18 +818,7 @@
       "price": 20,
       "file": "assets/shop/witch_hat.glb",
       "fit": {
-        "bone": "mixamorig:Head_06",
-        "scale": 0.0736289,
-        "pos": [
-          0.007,
-          0.1097,
-          0.0336
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Head_06"
       },
       "size": {
         "w": 4.846,
@@ -1438,18 +833,7 @@
       "price": 30,
       "file": "assets/shop/y2k_alternative_cargo_pants.glb",
       "fit": {
-        "bone": "mixamorig:Hips_01",
-        "scale": 0.894322,
-        "pos": [
-          0,
-          -0.7522,
-          -0.0153
-        ],
-        "rot": [
-          0,
-          0,
-          0
-        ]
+        "bone": "mixamorig:Hips_01"
       },
       "size": {
         "w": 0.404,
@@ -1457,5 +841,39 @@
         "d": 0.228
       }
     }
-  ]
+  ],
+  "mount": {
+    "hat": {
+      "bone": "mixamorig:Head_06",
+      "from": "bottom",
+      "up": 0.4,
+      "fwd": 0.06,
+      "w": 0.74
+    },
+    "wig": {
+      "bone": "mixamorig:Head_06",
+      "from": "bottom",
+      "up": 0.1,
+      "fwd": 0.1,
+      "w": 0.62
+    },
+    "shirt": {
+      "bone": "mixamorig:Spine1_03",
+      "from": "top",
+      "up": 0.45,
+      "w": 1.15
+    },
+    "pants": {
+      "bone": "mixamorig:Hips_01",
+      "from": "top",
+      "up": 0.05,
+      "w": 0.8
+    },
+    "dress": {
+      "bone": "mixamorig:Hips_01",
+      "from": "top",
+      "up": 0.77,
+      "w": 0.95
+    }
+  }
 }
